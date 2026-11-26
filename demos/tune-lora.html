@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Adapters · Explore ML</title>
+  <meta name="description" content="LoRA, live: teach a frozen 32×32 layer a new job by training a tiny low-rank adapter ΔW = B·A. Slide the rank, compare with full fine-tuning, see the singular values, merge and swap adapters.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <link rel="stylesheet" href="tune-kit.css">
+</head>
+<body data-page="demo" data-topic="tune" data-demo="tune-lora">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="wrench"></i> Fine-tuning</span>
+      <h1>Tiny <span class="em">Adapters</span></h1>
+      <p class="hero-sub">One layer of Robo's brain is a grid of <b>32 × 32 = 1,024 knobs</b>. It is great at its old job. To learn a new job, do we really have to turn all 1,024 knobs? A <b>LoRA adapter</b> clips on two thin strips of knobs instead, and multiplies them into a whole grid of changes.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say">The old grid stays <b>locked</b>. Only the thin strips A and B learn. Press <b>Train adapter</b> and watch how much of Job B it learns.</p>
+      </div>
+    </section>
+    <section class="stage">
+      <div class="canvas-box">
+        <p class="howto"><b>How to play:</b> choose a job and an adapter size (the <b>rank</b>), then press <b>Train adapter</b>. Compare with turning every knob (<b>full fine-tune</b>).</p>
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="layers"></i> Inside the layer <span class="stepc" id="steps">step 0</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="run" aria-pressed="false"><i data-icon="play"></i> Train adapter</button>
+            <button class="btn ghost small" id="restart"><i data-icon="reset"></i> Fresh adapter</button>
+          </div>
+        </div>
+        <canvas id="mats" class="cv" role="img" aria-label="Heatmaps: the locked old layer W, the thin strips B and A, their product (the change), and the change the job really needs"></canvas>
+        <p class="cap">Blue = plus, orange = minus. B is tall and thin, A is short and wide. Multiplied together they paint a full 32 × 32 grid of changes.</p>
+        <div class="trio" style="margin-top:10px">
+          <div class="stat"><div class="k">Job learned</div><div class="v" id="sc">0%</div></div>
+          <div class="stat"><div class="k">Knobs trained</div><div class="v" id="pc">-</div></div>
+          <div class="stat"><div class="k">Full fine-tune</div><div class="v" id="fc">-</div></div>
+        </div>
+        <h3 class="subhead"><i data-icon="trend"></i> How much of the job is learned</h3>
+        <canvas id="chart" class="cv" role="img" aria-label="Line chart of the share of the job learned against training steps"></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>LoRA adapter</span><span><i style="background:var(--rl)"></i>full fine-tune (all 1,024 knobs)</span></div>
+        <h3 class="subhead"><i data-icon="gauge"></i> Strength of each "direction" in the change (singular values)</h3>
+        <canvas id="sv" class="cv" role="img" aria-label="Bar chart of singular values of the learned change and of the needed change"></canvas>
+        <p class="cap" id="svcap">Any grid of changes can be split into simple "directions". The adapter can never have more than <b>rank</b> of them.</p>
+        <div class="cp-head" style="margin-top:14px">
+          <h3 style="margin:0"><i data-icon="target"></i> Score for every adapter size</h3>
+          <button class="btn small" id="sweep"><i data-icon="zap"></i> Try every rank</button>
+        </div>
+        <canvas id="sw" class="cv" role="img" aria-label="Chart of job learned against rank" style="margin-top:8px"></canvas>
+      </div>
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="flag"></i> Which new job?</h3>
+          <div class="seg" id="jobs"><button class="btn small primary" data-j="B">Job B</button><button class="btn small" data-j="C">Job C</button></div>
+          <div class="field">
+            <label for="rank">Adapter size (rank r) <span class="val"><b data-for="rank">2</b></span></label>
+            <input type="range" id="rank" min="0" max="9" step="1" value="1">
+            <div class="hint">B is 32 × r and A is r × 32, so the adapter has 2 × 32 × r knobs.</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="full"> Also race a full fine-tune</label>
+        </div>
+        <div class="card">
+          <h3><i data-icon="repeat"></i> Adapter backpack</h3>
+          <p class="cap" style="margin:0">Train an adapter, then save it. Clip saved adapters on and off instantly: the big layer never changes.</p>
+          <div class="btn-row"><button class="btn small" id="save"><i data-icon="plus"></i> Save this adapter</button></div>
+          <div class="seg" id="plug"></div>
+          <div class="bars" id="plugres" aria-live="polite"></div>
+          <div class="btn-row"><button class="btn small ghost" id="merge"><i data-icon="layers"></i> Merge into the layer</button></div>
+          <p class="cap" id="mergecap" style="margin:0"></p>
+        </div>
+      </aside>
+    </section>
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-small"><span class="tick"></span><span>Tiny but mighty: learn at least 90% of Job B while training fewer than 25% of the knobs a full fine-tune needs.</span></div>
+      <div class="chal" id="c-rank"><span class="tick"></span><span>Count the directions: with rank 1, look at the singular values. How many bars are not zero?</span></div>
+      <div class="chal" id="c-swap"><span class="tick"></span><span>Backpack: save a good adapter for Job B and one for Job C, then swap between them.</span></div>
+      <div class="chal" id="c-merge"><span class="tick"></span><span>Melt it in: merge an adapter into the layer and check the score stays the same.</span></div>
+    </section>
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>The big grid W was already trained. We <b>locked</b> it: not one of its 1,024 knobs moved.</li>
+      <li>The adapter is two thin strips, B and A. Multiplying them makes a full grid of changes, but a very simple one: it can only push in r "directions".</li>
+      <li>Jobs B and C only needed a few strong directions. So a tiny adapter learned almost all of them, with a fraction of the knobs.</li>
+      <li>Bigger rank = more directions = a bit more of the job, but more knobs. Past the job's real number of directions it barely helps.</li>
+      <li>Adapters are small, so you can keep one per job and swap them in a blink. Or melt one into W, and the model runs exactly as fast as before.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>The layer turns 32 numbers in into 32 numbers out using its grid W.</li>
+      <li>Each new job is "a different grid": the old one plus a hidden change made of a few strong directions and a little fuzz.</li>
+      <li>The adapter starts with A random and B all zeros, so at first it changes nothing.</li>
+      <li>Robo shows the layer 160 examples of the new job, measures the mistakes, and nudges only A and B.</li>
+      <li>"Job learned" = how much of the old layer's mistake on 300 new inputs the adapter has fixed.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p><span class="term">LoRA</span> (Hu et al., 2021) freezes a pretrained weight <code>W<sub>0</sub> ∈ ℝ<sup>d×d</sup></code> and learns <code>h = (W<sub>0</sub> + (α/r)·BA)x</code> with <code>B ∈ ℝ<sup>d×r</sup></code>, <code>A ∈ ℝ<sup>r×d</sup></code>. Here d = 32, α = 4, A ~ 𝒩(0, 1/d), B = 0 so training starts exactly at the pretrained model. Trainable parameters: <code>2dr</code> versus <code>d²</code>.</p>
+        <ul>
+          <li>Task: linear regression <code>y = W*x + ε</code> with <code>W* = W<sub>0</sub> + ΔW*</code>; ΔW* has singular values (2.2, 1.5, 0.9) for Job B and (2.0, 1.1) for Job C plus i.i.d. fuzz (σ = 0.02). MSE, Adam (lr 0.02), full batch of 160; "job learned" = <code>1 − ‖Ŷ−Y‖² / ‖Y<sub>0</sub>−Y‖²</code> on 300 test inputs.</li>
+          <li>Gradients: with <code>G = ∂L/∂ΔW = (2/n)EᵀX</code>, <code>∂L/∂B = (α/r)·G·Aᵀ</code> and <code>∂L/∂A = (α/r)·Bᵀ·G</code>.</li>
+          <li><code>rank(BA) ≤ r</code> always; the singular-value chart (Jacobi eigen-decomposition of ΔWᵀΔW) shows exactly r non-zero values. The hypothesis behind LoRA is that fine-tuning updates have low <span class="term">intrinsic rank</span>, which this toy builds in.</li>
+          <li><span class="term">Merging</span>: <code>W = W<sub>0</sub> + (α/r)BA</code> gives zero inference overhead; keeping adapters separate allows instant task switching with one shared base (multi-LoRA serving). QLoRA adds a 4-bit quantised base.</li>
+        </ul>
+      </div>
+    </details>
+    <div id="next-nav"></div>
+  </main>
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/tune-net.js"></script>
+  <script src="js/tune-ui.js"></script>
+  <script src="js/tune-lora-core.js"></script>
+  <script src="js/tune-lora.js"></script>
+</body>
+</html>

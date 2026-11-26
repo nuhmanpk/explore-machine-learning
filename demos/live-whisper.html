@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talk to Text · Explore ML</title>
+  <meta name="description" content="Say a tongue twister out loud. Whisper, a real speech-recognition model running in your browser, writes down what it heard, and you get scored word by word.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <style>
+    .twister { background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; margin-bottom: 12px; }
+    .twister .tw-text { font-family: var(--font-head); font-size: clamp(1.25rem, 3.4vw, 1.9rem); font-weight: 600; line-height: 1.3; }
+    .twister .tw-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .stars { color: var(--warn); letter-spacing: 2px; font-size: 1.1rem; }
+    .stars .off { color: var(--line); }
+    .tw-free { color: var(--muted); font-weight: 700; font-size: 1rem; font-family: var(--font-body); }
+    #wave { display: block; aspect-ratio: 640 / 200; }
+    .rec-row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+    .rec-btn { font-size: 1.15rem; padding: 14px 22px; border-radius: 999px; min-width: 200px; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: none; }
+    .rec-btn.live { background: var(--bad); border-color: var(--bad); box-shadow: 0 4px 0 color-mix(in srgb, var(--bad) 60%, #000); animation: recPulse 1s ease-in-out infinite alternate; }
+    @keyframes recPulse { to { transform: scale(1.04); } }
+    .upload-lbl { cursor: pointer; }
+    .upload-lbl input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .rec-hint { text-align: center; font-size: .84rem; font-weight: 700; color: var(--muted); margin: 6px 0 0; }
+    .result { display: grid; gap: 10px; }
+    .heard { font-family: var(--font-head); font-size: clamp(1.1rem, 2.8vw, 1.5rem); font-weight: 600; min-height: 1.6em; line-height: 1.35; }
+    .heard .placeholder { color: var(--muted); font-size: 1rem; font-family: var(--font-body); font-weight: 700; }
+    .diff { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dw { display: inline-grid; gap: 1px; text-align: center; padding: 4px 8px; border-radius: 10px; border: 2px solid transparent; font-weight: 800; animation: wordIn .35s cubic-bezier(.2,.8,.3,1.4) backwards; }
+    .dw small { font-size: .7rem; font-weight: 800; opacity: .8; }
+    .dw.ok { background: color-mix(in srgb, var(--good) 16%, var(--card)); color: color-mix(in srgb, var(--good) 70%, var(--ink)); border-color: var(--good); }
+    .dw.sub, .dw.del { background: color-mix(in srgb, var(--bad) 12%, var(--card)); color: color-mix(in srgb, var(--bad) 75%, var(--ink)); border-color: var(--bad); }
+    .dw.del { text-decoration: line-through; }
+    .dw.ins { background: var(--bg-2); color: var(--muted); border: 2px dashed var(--line); }
+    .heard .hw { border-radius: 6px; padding: 0 2px; transition: background .1s; }
+    .heard .hw.now { background: var(--accent); color: #fff; }
+    @keyframes wordIn { from { transform: translateY(8px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+    .acc-big { font-family: var(--font-head); font-size: 2.6rem; font-weight: 700; line-height: 1; }
+    .acc-big.good { color: var(--good); } .acc-big.mid { color: var(--warn); } .acc-big.bad { color: var(--bad); }
+    .res-top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+    .chals { display: grid; gap: 10px; }
+    .chal { border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; font-size: .86rem; font-weight: 700; }
+    .chal h4 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: .95rem; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; }
+    .chal.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal .prog { color: var(--muted); font-size: .8rem; }
+    .pipe5 { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    .pipe5 .pstep small { margin-left: auto; font-family: var(--font-mono); font-size: .74rem; color: var(--muted); }
+    .mic-note { font-size: .8rem; font-weight: 700; color: var(--muted); margin: 0; }
+    .legend .ok { background: var(--good); } .legend .bad { background: var(--bad); } .legend .ins { background: var(--line); }
+    @media (prefers-reduced-motion: reduce) { .rec-btn.live { animation: none; } .dw { animation: none; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-whisper">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="wave"></i> Live AI Lab · Speech recognition</span>
+      <h1>Talk to <span class="em">Text</span></h1>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">Can you say a <b>tongue twister</b> fast without tripping? My friend <b>Whisper</b> is a real speech model. It listens and writes down every word it hears. Then we check how close you got!</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="seg" id="mode" role="group" aria-label="Game mode" style="margin-bottom:10px"><button data-m="twister" class="on" aria-pressed="true">Tongue twister</button><button data-m="free" aria-pressed="false">Free talk</button></div>
+        <div class="twister" id="twister">
+          <div class="tw-top">
+            <span class="stars" id="tw-stars" aria-label="Difficulty"></span>
+            <button class="btn small ghost" id="tw-new"><i data-icon="shuffle"></i> New twister</button>
+          </div>
+          <div class="tw-text" id="tw-text"></div>
+        </div>
+        <canvas id="wave" role="img" aria-label="Your voice as a wiggly line. While recording it shows how loud you are; afterwards it shows the words Whisper found and when you said them."></canvas>
+        <div class="rec-row">
+          <button class="btn primary rec-btn" id="rec" disabled aria-pressed="false"><i data-icon="wave"></i> <span>Wake the model first</span></button>
+          <label class="btn ghost small upload-lbl" id="up-lbl" aria-disabled="true"><i data-icon="upload"></i> Use a sound file<input type="file" id="upload" accept="audio/*" disabled></label>
+          <button class="btn ghost small" id="play" disabled><i data-icon="play"></i> Play it back</button>
+        </div>
+        <p class="rec-hint" id="rec-hint">Hold the button (or <kbd>Space</kbd>) while you talk, or tap once to start and again to stop. Max 8 seconds.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The model</h3>
+          <p class="muted" style="margin:0;font-size:.9rem">Whisper tiny (English): a real speech-to-text model, about <b>70 MB</b>. Downloaded once, then it runs on your computer. Your voice never leaves your device.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up Whisper</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and listening</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="trophy"></i> Score</h3>
+          <div class="stats">
+            <div class="stat"><div class="k">Last try</div><div class="v" id="st-acc">–</div></div>
+            <div class="stat"><div class="k">Streak (80%+)</div><div class="v" id="st-streak">0</div></div>
+            <div class="stat"><div class="k">Points</div><div class="v" id="st-pts">0</div></div>
+            <div class="stat"><div class="k">Best ever</div><div class="v" id="st-best">–</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="zap"></i> Challenges</h3>
+          <div class="chals">
+            <div class="chal" id="c-perfect"><h4><span class="tick"></span> 1. Perfect!</h4><span>Get <b>100%</b> on any tongue twister.</span><span class="prog" id="p-perfect"></span></div>
+            <div class="chal" id="c-streak"><h4><span class="tick"></span> 2. On a roll</h4><span>Score <b>80% or more</b> three tries in a row.</span><span class="prog" id="p-streak"></span></div>
+            <div class="chal" id="c-hard"><h4><span class="tick"></span> 3. Twister master</h4><span>Get 80%+ on a <b>three-star</b> twister. (Keep pressing New twister to find one.)</span><span class="prog" id="p-hard"></span></div>
+            <div class="chal" id="c-trick"><h4><span class="tick"></span> 4. Trick the listener</h4><span>In <b>Free talk</b>, mumble or use a made-up word, and catch Whisper writing a real word instead. Then tap: <button class="btn small" id="trick" disabled>Whisper guessed wrong!</button></span></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> How did you do?</h2>
+    <div class="grid-2">
+      <div class="card result">
+        <div class="res-top">
+          <div><p class="mini-title"><i data-icon="chat"></i> Whisper wrote</p></div>
+          <div class="acc-big" id="acc-big" aria-live="polite"></div>
+        </div>
+        <div class="heard" id="heard"><span class="placeholder">Nothing yet. Record a try!</span></div>
+        <p class="mini-title" id="diff-title"><i data-icon="target"></i> Word by word</p>
+        <div class="diff" id="diff"></div>
+        <div class="legend" id="diff-legend"><span><i class="ok"></i>Matched</span><span><i class="bad"></i>Missed or different</span><span><i class="ins"></i>Extra word</span></div>
+      </div>
+      <div class="card inside">
+        <h3><i data-icon="layers"></i> What's happening inside</h3>
+        <div class="pipe pipe5" id="pipe">
+          <div class="pstep" data-s="0"><b>1</b>Record your voice <small id="t0"></small></div>
+          <div class="pstep" data-s="1"><b>2</b>Shrink to 16,000 numbers per second <small id="t1"></small></div>
+          <div class="pstep" data-s="2"><b>3</b>Turn sound into a picture of pitches <small id="t2"></small></div>
+          <div class="pstep" data-s="3"><b>4</b>Listener brain studies the picture <small id="t3"></small></div>
+          <div class="pstep" data-s="4"><b>5</b>Writer brain writes word pieces <small id="t4"></small></div>
+        </div>
+        <div class="flow" id="inside-text" style="margin-top:12px">Nothing yet. Wake up Whisper and record a try.</div>
+        <p class="mic-note">The microphone only turns on while you hold the button, and turns off right after. Nothing is uploaded.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="wave"></i></div><h3>Wiggles to numbers</h3><p>Your voice is air wiggling. The microphone measures the wiggle 16,000 times every second.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="image"></i></div><h3>A sound picture</h3><p>Those numbers become a picture: low sounds at the bottom, high sounds at the top, time going left to right.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="eye"></i></div><h3>Listen</h3><p>The listener half of Whisper studies the whole picture and makes a summary of what sounds are where.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="pencil"></i></div><h3>Write</h3><p>The writer half reads the summary and writes the words one little piece at a time, like a chatbot.</p></div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap">
+      <ul>
+        <li>Whisper never heard your voice before, but it learned from <b>680,000 hours</b> of people talking, so it can understand lots of voices.</li>
+        <li>It doesn't spell sounds out letter by letter. It guesses the most likely <b>words</b>. That's why tongue twisters are hard: “sea shells” and “she sells” sound almost the same!</li>
+        <li>When it isn't sure, it picks a word that makes sense, even if you said a made-up one. Speech models <b>guess</b>, they don't really know.</li>
+        <li>We scored you by lining up its words with the twister and counting the mismatches. Grown-up speech scientists use the same trick, called <b>word error rate</b>.</li>
+      </ul>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>Model: <code>Xenova/whisper-tiny.en</code> (OpenAI Whisper tiny, English-only, ~39 M parameters), run with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js</a> 3.8 on WebAssembly via its <code>automatic-speech-recognition</code> pipeline. We load the encoder in full precision (fp32, ~33 MB) and the merged decoder 8-bit quantised (q8, ~31 MB), plus ~3 MB of tokenizer files: about 70 MB, cached by the browser after the first visit. 8-bit encoders noticeably hurt accuracy on the tiny model, the decoder tolerates it well.</p>
+        <ul>
+          <li><b>Architecture:</b> an encoder–decoder <span class="term">transformer</span>. Audio is padded to 30 s, turned into an 80-bin <span class="term">log-Mel spectrogram</span> (25 ms windows, 10 ms hop → 3000 frames), two 1-D convolutions halve it to 1500 frames, and 4 encoder layers (d = 384, 6 heads) process it. A 4-layer decoder attends to it with <span class="term">cross-attention</span> and generates byte-pair tokens autoregressively (greedy decoding here).</li>
+          <li><b>Pre-processing in this page:</b> we record with <code>MediaRecorder</code>, decode with <code>decodeAudioData</code>, average channels to mono, and resample to 16 kHz with a windowed-sinc (Blackman, 8 zero-crossings) low-pass so energy above 8 kHz does not alias. Quiet edges are trimmed because Whisper is known to <span class="term">hallucinate</span> plausible text in long silences. Recording is capped at 8 s, uploads at 30 s (one Whisper window).</li>
+          <li><b>Word timings:</b> we ask for <code>return_timestamps: "word"</code>, which aligns tokens to audio frames with dynamic time warping over selected cross-attention heads (the model's <code>alignment_heads</code>). If that fails we fall back to segment timestamps and spread each segment over its words by length.</li>
+          <li><b>Scoring:</b> both texts are lower-cased, punctuation removed, small numbers spelled out, and split compounds joined ("sea shells" = "seashells"). Then a word-level Levenshtein alignment gives substitutions S, deletions D, insertions I, and <code>WER = (S + D + I) / N</code> with N reference words. Accuracy = max(0, 1 − WER). Whisper tiny.en reports ~5.6% WER on LibriSpeech test-clean; fast children's speech and tongue twisters are much harder.</li>
+          <li><b>Language-model bias:</b> the decoder is effectively a language model, so it "corrects" unusual phrases toward likely ones. That's great for normal speech and bad for tongue twisters and nonsense words, which is exactly what the challenges let kids discover.</li>
+          <li><b>Latency:</b> a few seconds of audio typically transcribes in about 0.5–3 s on a laptop CPU (the 30 s padding means the encoder cost is roughly fixed). The page shows the measured time.</li>
+          <li><b>Privacy:</b> the microphone opens only while the button is held/toggled, its tracks are stopped right after, and the audio stays in page memory. Nothing is sent to a server; only model files are downloaded from the Hugging Face hub.</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/2212.04356" target="_blank" rel="noopener">Radford et al., “Robust Speech Recognition via Large-Scale Weak Supervision” (2022)</a> · <a href="https://huggingface.co/openai/whisper-tiny.en" target="_blank" rel="noopener">openai/whisper-tiny.en model card</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-whisper-core.js"></script>
+  <script src="js/live-whisper.js"></script>
+</body>
+</html>

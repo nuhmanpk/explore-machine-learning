@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Camera Scavenger Hunt · Explore ML</title>
+  <meta name="description" content="A race against the clock: find a cup, a book, a chair and more, and show them to your webcam. A real pretrained object detector (YOLOS) spots them live in your browser and scores you.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <link rel="stylesheet" href="live-vision.css">
+  <style>
+    .hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; z-index: 3; pointer-events: none; }
+    .hud > div { background: rgba(20, 22, 43, .8); color: #fff; border-radius: 14px; padding: 4px 12px; font-family: var(--font-head); font-size: clamp(1rem, 2.6vw, 1.4rem); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+    .hud .timer.low { background: var(--bad); }
+    .hud .combo { background: var(--accent); }
+    .hud .combo.hidden { display: none; }
+    .combo-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--accent); transform-origin: left; z-index: 3; }
+    .big-msg { position: absolute; inset: 0; display: grid; place-items: center; z-index: 4; pointer-events: none; }
+    .big-msg span { font-family: var(--font-head); font-size: clamp(2rem, 8vw, 4rem); color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.35); opacity: 0; }
+    .big-msg span.go { animation: bigpop .9s ease-out; }
+    @keyframes bigpop { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: 1; transform: scale(1.1); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05); } }
+    .targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .targets li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border: 2px solid var(--line); border-radius: 14px; padding: 6px 10px; font-weight: 800; background: var(--card); }
+    .targets .em { font-size: 1.5rem; line-height: 1; text-align: center; }
+    .targets .meter { grid-column: 2 / 4; height: 6px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
+    .targets .meter i { display: block; height: 100%; width: 0; background: var(--warn); border-radius: 999px; transition: width .2s; }
+    .targets .pts { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
+    .targets li.seen { border-color: var(--warn); }
+    .targets li.found { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--card)); }
+    .targets li.found .name { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--good); }
+    .targets li.found .meter i { background: var(--good); width: 100% !important; }
+    .targets li.found .pts { color: var(--good); }
+    .targets li.pop-in { animation: tickpop .5s cubic-bezier(.2,.8,.3,1.4); }
+    @keyframes tickpop { 0% { transform: scale(1); } 40% { transform: scale(1.08) rotate(-1deg); } 100% { transform: none; } }
+    .round-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seen-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+    .seen-list .chip { font-size: .8rem; }
+    .seen-list .chip.dim { opacity: .55; }
+    .end-card { text-align: center; }
+    .end-card .stars { font-size: 2rem; letter-spacing: 6px; }
+    .stage .canvas-box { display: grid; gap: 4px; }
+    @media (max-width: 560px) { .hud > div { padding: 3px 8px; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-scavenger">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="camera"></i> Live AI Lab · Object detection</span>
+      <h1>Camera <span class="em">Scavenger Hunt</span></h1>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">Ready for a race? I'll give you a list of <b>5 things</b> to find. Grab them and show them to your camera. A <b>real object detector</b> watches and ticks them off. You have <b>90 seconds</b>!</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="cam-wrap" id="cam-wrap">
+          <canvas id="view" role="img" aria-label="Your camera picture with boxes around the things the detector finds"></canvas>
+          <video id="video" class="cam-video" playsinline muted aria-hidden="true"></video>
+          <div class="hud" id="hud" aria-hidden="true">
+            <div class="timer" id="hud-time"><i data-icon="clock"></i> <span>1:30</span></div>
+            <div class="combo hidden" id="hud-combo">Combo ×2</div>
+            <div class="score" id="hud-score"><i data-icon="star"></i> <span>0</span></div>
+          </div>
+          <div class="combo-bar" id="combo-bar" style="transform:scaleX(0)"></div>
+          <div class="big-msg" aria-hidden="true"><span id="big"></span></div>
+          <div class="speedo" id="speedo"></div>
+          <div class="cam-off" id="cam-off">
+            <div><i data-icon="camera"></i><span class="big">Camera is off</span>Wake up the detector, then press <b>Start camera</b>.<br>Nothing you show leaves your device.</div>
+          </div>
+        </div>
+        <div class="src-row">
+          <button class="btn primary" id="cam-btn" disabled><i data-icon="camera"></i> Start camera</button>
+          <button class="btn ghost small hidden" id="flip-btn"><i data-icon="repeat"></i> Flip camera</button>
+          <label class="btn ghost small" id="photo-lbl"><i data-icon="upload"></i> No camera? Use a photo<input type="file" accept="image/*" id="photo" class="hidden" disabled></label>
+        </div>
+        <div class="photo-row">
+          <span class="muted" style="font-weight:800;font-size:.85rem">Or try a sample photo:</span>
+          <button class="btn small ghost sample-btn" data-src="cats.jpg" disabled>Cats on a sofa</button>
+          <button class="btn small ghost sample-btn" data-src="city-streets.jpg" disabled>Busy street</button>
+          <button class="btn small ghost sample-btn" data-src="corgi.jpg" disabled>Corgi</button>
+        </div>
+        <div class="cam-msg hidden" id="cam-msg" role="alert"></div>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> 1. The detector</h3>
+          <p class="muted" style="margin:0;font-size:.9rem">A real object detector that knows <b>80 kinds of things</b>. About <b>26 MB</b>, downloaded once, then it runs on your device.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up the detector</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and watching</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="target"></i> 2. Find these!</h3>
+          <ul class="targets" id="targets" aria-live="polite"></ul>
+          <div class="round-row">
+            <button class="btn primary" id="go" disabled><i data-icon="play"></i> Start the hunt</button>
+            <button class="btn ghost small" id="shuffle"><i data-icon="shuffle"></i> New list</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="k">Score</div><div class="v" id="st-score">0</div></div>
+            <div class="stat"><div class="k">Best</div><div class="v" id="st-best">0</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="settings"></i> How picky is Robo?</h3>
+          <div class="field">
+            <label for="thr">Sure enough at <span class="val" data-for="thr"></span></label>
+            <input type="range" id="thr" min="0.3" max="0.95" step="0.05" value="0.6" aria-describedby="thr-hint">
+            <div class="hint" id="thr-hint">Solid boxes = at least this sure. Dashed boxes = “maybe…”. Too low and Robo gets fooled. Too high and it misses real things.</div>
+          </div>
+          <div class="field">
+            <label for="need">Hold it steady for <span class="val" data-for="need"></span></label>
+            <input type="range" id="need" min="1" max="6" step="1" value="3" aria-describedby="need-hint">
+            <div class="hint" id="need-hint">How many looks in a row must agree before an item is ticked. More looks = fewer lucky flukes.</div>
+          </div>
+          <div class="field">
+            <span class="lbl">Speedy or sharp eyes?</span>
+            <div class="seg" id="eye" role="group" aria-label="Picture size the detector looks at"><button data-px="320" aria-pressed="false">Speedy</button><button data-px="384" class="on" aria-pressed="true">Balanced</button><button data-px="512" aria-pressed="false">Sharp</button></div>
+            <div class="hint">A bigger picture helps with small things, but each look takes longer. Watch the “ms / look” badge.</div>
+          </div>
+          <p class="privacy"><i data-icon="info"></i> The camera picture never leaves your device.</p>
+        </div>
+      </aside>
+    </section>
+
+    <div class="card" style="margin-bottom:24px">
+      <h3><i data-icon="eye"></i> Everything Robo sees right now</h3>
+      <p class="muted" style="margin:4px 0 8px;font-size:.9rem">Each look gives a list of guesses with how sure the detector is. Faded ones are below your “sure enough” line.</p>
+      <div class="seen-list" id="seen"><span class="muted" style="font-weight:700;font-size:.9rem">Nothing yet.</span></div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="camera"></i></div><h3>Grab a frame</h3><p>Many times a second, Robo takes one still picture from your camera, like a photo.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="layers"></i></div><h3>Chop and look</h3><p>The picture is cut into lots of little squares. The detector studies them all together to find where things are.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="target"></i></div><h3>Boxes + guesses</h3><p>It sends out 100 “searchers”. Each one draws a box and guesses what is inside, with a “how sure” number. Most say “nothing here”.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="check"></i></div><h3>Tick!</h3><p>If the box for your item is sure enough, a few looks in a row, it counts. Then grab the next thing, fast!</p></div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap">
+      <ul>
+        <li>You used a <b>pretrained</b> model: someone trained it on more than 100,000 labelled photos, so it already knew what a cup looks like.</li>
+        <li>It doesn't just say <i>what</i> is in the picture. It says <b>where</b>, with a box. That's called <b>object detection</b>.</li>
+        <li>Every guess comes with a <b>confidence</b> number. The slider picks the line between “sure” and “maybe”, and moving it changes what counts.</li>
+        <li>Waiting for a few looks in a row stops one lucky (or unlucky) frame from fooling the game.</li>
+        <li>It only knows the 80 kinds of things it was trained on. Show it a pencil and it may call it a toothbrush, or nothing at all!</li>
+      </ul>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>Model: <code>Xenova/yolos-tiny</code>, the ONNX export of <a href="https://huggingface.co/hustvl/yolos-tiny" target="_blank" rel="noopener">hustvl/yolos-tiny</a> (6.5 M parameters), run with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js 3.8</a> through the <code>object-detection</code> pipeline. We load the full-precision <code>fp32</code> weights (<b>≈26 MB</b>, cached by the browser after the first visit) on <b>WebGPU</b> when available, otherwise on <b>WebAssembly</b>; the 8-bit file is only 9.7 MB but loses noticeable accuracy on small objects.</p>
+        <ul>
+          <li><b>Architecture:</b> <span class="term">YOLOS</span> (“You Only Look at One Sequence”) is a plain DeiT-Tiny <span class="term">Vision Transformer</span>: the image is cut into 16×16 patches, and 100 learnable <span class="term">detection tokens</span> are appended. After the encoder each detection token goes through two small MLP heads: a softmax over 91 COCO ids + “no object”, and a box <code>(cx, cy, w, h)</code> in 0–1. It is trained like <span class="term">DETR</span>, with Hungarian matching between the 100 predictions and the ground-truth boxes, so there is <b>no non-maximum suppression</b>.</li>
+          <li><b>Pre-processing:</b> we draw the (mirrored) webcam frame into a 4:3 canvas already at the target size; the YOLOS processor resizes it so the short side is <code>shortest_edge</code> px (512 in the model config; the “Speedy / Balanced / Sharp” buttons set 320 / 384 / 512 by changing <code>image_processor.size</code> at runtime), rescales to 0–1 and normalises with ImageNet mean/std. <b>Post-processing:</b> softmax per token, drop “no object” and anything under 0.25, convert boxes to corner form in pixels.</li>
+          <li><b>Game logic</b> (in <code>live-scavenger-core.js</code>, unit-tested in Node): per target, the best score of that label in each frame; a frame counts if it is ≥ the slider threshold; <code>N</code> consecutive counting frames tick it. Points = base (50–200 by difficulty) + 50 × (combo − 1); a combo continues if the next find is within 12 s. Finishing early adds 10 points per second left.</li>
+          <li><b>Latency:</b> the loop never overlaps inferences: it grabs a frame, awaits the model, draws, then yields one animation frame. The on-screen badge shows an exponential moving average of model latency and resulting detection FPS. Rough guide: WebGPU laptop ≈ 15–40 ms; WebAssembly ≈ 150–600 ms at 320–384 px. The video itself is redrawn at full frame rate, the boxes update at detection rate.</li>
+          <li><b>Known failure modes:</b> COCO has 80 classes (labelled with 91 ids), so out-of-vocabulary objects get mislabelled; small or partly hidden objects, motion blur, backlighting and screens showing pictures all hurt. Phones are often called “remote” and vice versa. This is a good moment to talk about <span class="term">dataset bias</span>: COCO photos are mostly from Flickr, mostly from a few countries.</li>
+          <li><b>Privacy:</b> the camera stream is processed entirely on-device; no frames are uploaded. The camera turns off when you press Stop or leave the page. Sample photos are loaded from the Transformers.js docs dataset on Hugging Face.</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/2106.00666" target="_blank" rel="noopener">Fang et al., “You Only Look at One Sequence” (2021)</a> · <a href="https://arxiv.org/abs/2005.12872" target="_blank" rel="noopener">Carion et al., DETR (2020)</a> · <a href="https://cocodataset.org/" target="_blank" rel="noopener">COCO dataset</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-vision-shared.js"></script>
+  <script src="js/live-scavenger-core.js"></script>
+  <script src="js/live-scavenger.js"></script>
+</body>
+</html>

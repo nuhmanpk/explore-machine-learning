@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Factory · Explore ML</title>
+  <meta name="description" content="Run a model factory for 30 days: train, test, put models on the shelf, ship them with big-bang, canary, shadow or blue/green deploys, watch the dashboard and roll back bad models before they cause an outage.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <style>
+    canvas.cv { width: 100%; background: var(--bg-2); border-radius: 12px; border: 2px solid var(--line); display: block; }
+    .stat .v { font-size: 1.3rem; }
+    .stat { min-width: 0; padding: 8px 10px; }
+    .stats.five { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .toggle { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: .9rem; cursor: pointer; }
+    .toggle input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; margin-top: 2px; }
+    .toggle small { display: block; font-weight: 700; color: var(--muted); font-size: .78rem; }
+    .seg.strat button { padding: 6px 10px; font-size: .86rem; }
+    #shipcard { display: none; margin-top: 10px; border: 3px solid var(--accent); border-radius: 14px; padding: 12px; background: var(--accent-soft); gap: 8px; }
+    #shipcard.show { display: grid; }
+    #shipcard h4 { margin: 0; font-size: 1.05rem; }
+    #shipcard .facts { font-weight: 700; font-size: .9rem; }
+    .reg-wrap { overflow-x: auto; }
+    table.reg { width: 100%; border-collapse: collapse; font-size: .82rem; font-weight: 700; min-width: 560px; }
+    table.reg th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); padding: 2px 5px; }
+    table.reg td { padding: 4px 5px; border-top: 2px solid var(--line); vertical-align: top; }
+    table.reg td.n { font-family: var(--font-mono, monospace); }
+    table.reg .st { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: .74rem; font-weight: 800; background: var(--bg-2); border: 2px solid var(--line); white-space: nowrap; }
+    table.reg .st.production { background: var(--accent); border-color: var(--accent); color: #fff; }
+    table.reg .st.canary, table.reg .st.shadow, table.reg .st.live { border-color: var(--warn); color: color-mix(in srgb, var(--warn) 70%, var(--ink)); }
+    table.reg .st.rejected, table.reg .st.rolled { border-color: var(--bad); color: var(--bad); }
+    table.reg .note { display: block; font-size: .72rem; color: var(--muted); font-weight: 700; }
+    .log { display: grid; gap: 6px; font-size: .84rem; font-weight: 700; max-height: 230px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+    .log li { border-left: 4px solid var(--line); padding: 2px 8px; }
+    .log li small { color: var(--muted); font-family: var(--font-mono, monospace); margin-right: 4px; }
+    .log li.bad { border-color: var(--bad); }
+    .log li.good { border-color: var(--good); }
+    .log li.warn { border-color: var(--warn); }
+    .field input[type=range] { width: 100%; accent-color: var(--accent); }
+    .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .acts .btn { justify-content: center; padding: 8px 4px; font-size: .84rem; }
+    .race-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 760px) { .race-row { grid-template-columns: 1fr; } }
+    .shake { animation: shake .4s; }
+    @keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="mlops" data-demo="ops-deploy">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="gauge"></i> MLOps · Models in the real world</span>
+      <h1>Model <span class="em">Factory</span></h1>
+      <p class="hero-sub">You run a factory that makes models for an app with thousands of users. Every few days a new model rolls off the line. Some are better. Some only <b>look</b> better. Your job: get the good ones to users and stop the bad ones <b>before</b> anyone gets hurt.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">Welcome, factory boss! Each day has 24 hours. Press <b>Go</b> and watch the crate move along the line: data, train, test. When a new model is ready I'll ask you how to ship it.</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="clock"></i> Day <span id="day">1</span> of 30 · <span id="hour">00:00</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="go"><i data-icon="play"></i> Go</button>
+            <div class="seg" id="speed" role="group" aria-label="Game speed"><button data-v="3">1×</button><button data-v="9" class="on">3×</button><button data-v="30">10×</button></div>
+            <button class="btn ghost small" id="new"><i data-icon="reset"></i> New game</button>
+          </div>
+        </div>
+        <canvas id="factory" class="cv" role="img" aria-label="The model factory. Top: the line from data to training, testing, the model shelf, shipping and watching. Bottom: users flowing to the live model and to the new model."></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--good)"></i>happy user</span><span><i style="background:var(--bad)"></i>wrong answer</span><span><i style="background:var(--muted)"></i>error</span><span><i style="background:var(--warn)"></i>new model</span></div>
+
+        <div id="shipcard" role="region" aria-label="Ship decision">
+          <h4 id="ship-title">v2 is ready!</h4>
+          <div class="facts" id="ship-facts"></div>
+          <div class="seg strat" id="ship-strat" role="group" aria-label="How to ship it">
+            <button data-s="bigbang">Big-bang</button><button data-s="canary">Canary</button><button data-s="shadow">Shadow</button><button data-s="bluegreen">Blue/green</button>
+          </div>
+          <div class="cap" id="ship-hint"></div>
+          <div class="btn-row"><button class="btn primary small" id="ship-go"><i data-icon="rocket"></i> Ship it</button><button class="btn small" id="ship-bin"><i data-icon="x"></i> Bin it</button></div>
+        </div>
+
+        <h3 style="margin:16px 0 8px"><i data-icon="trend"></i> Live dashboard <span class="muted" style="font-weight:700;font-size:.85rem">(last 3 days)</span></h3>
+        <canvas id="dash" class="cv" role="img" aria-label="Three live charts: error rate, answer time (p50 and p95) and thumbs-up rate, with your alarm lines dashed"></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>all users</span><span><i style="background:var(--warn)"></i>new model only</span><span><i style="background:transparent;border:2px dashed var(--bad)"></i>your alarm line</span><span><i style="background:color-mix(in srgb,var(--bad) 25%,transparent)"></i>outage</span></div>
+        <p class="cap">Thumbs-up rate is a guess at accuracy: only some users press a button, so it wobbles. A small canary gets few presses and wobbles more.</p>
+
+        <h3 style="margin:16px 0 8px"><i data-icon="layers"></i> The shelf (model registry)</h3>
+        <div class="reg-wrap"><table class="reg" id="reg"></table></div>
+        <p class="cap">"Old quiz" is the test set everyone reuses. The "surprise quiz" (brand-new data from later days) and the stopwatch only run when the eval gate is on.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="trophy"></i> Factory score</h3>
+          <div class="stats five">
+            <div class="stat"><div class="k">Score</div><div class="v" id="st-score">0</div></div>
+            <div class="stat"><div class="k">Days, no outage</div><div class="v" id="st-streak">0</div></div>
+            <div class="stat"><div class="k">Outages</div><div class="v" id="st-inc">0</div></div>
+            <div class="stat"><div class="k">Users happy</div><div class="v" id="st-happy">-</div></div>
+            <div class="stat"><div class="k">Best score</div><div class="v" id="st-best">-</div></div>
+          </div>
+          <p class="cap">Each day scores happiness × time without outage (up to 100). Every outage costs 25.</p>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="wrench"></i> Buttons for emergencies</h3>
+          <div class="acts">
+            <button class="btn small" id="promote" disabled><i data-icon="arrow-up"></i> Promote</button>
+            <button class="btn small" id="rollback" disabled><i data-icon="arrow-left"></i> Rollback</button>
+            <button class="btn small" id="fix" disabled><i data-icon="wrench"></i> Fix data pipe</button>
+          </div>
+          <p class="cap">Promote = give the new model to everyone now. Rollback = go back to the last model that worked.</p>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="settings"></i> Your factory rules</h3>
+          <div class="field">
+            <span class="lbl">How new models ship</span>
+            <div class="seg strat" id="strat" role="group" aria-label="Deploy strategy">
+              <button data-s="bigbang">Big-bang</button><button data-s="canary">Canary</button><button data-s="shadow">Shadow</button><button data-s="bluegreen">Blue/green</button>
+            </div>
+            <div class="hint" id="strat-hint"></div>
+          </div>
+          <div class="field" id="canary-field">
+            <label for="canary">Canary size <span class="val" data-for="canary"></span></label>
+            <input type="range" id="canary" min="1" max="50" step="1" value="10">
+          </div>
+          <label class="toggle"><input type="checkbox" id="gate"><span>Eval gate<small>Surprise quiz on brand-new data + stopwatch test before the shelf.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="auto"><span>Auto-rollback<small>Pull the new model by itself after 3 hours past an alarm line.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="checks"><span>Data checks<small>Spot empty boxes (nulls) in incoming data and fill safe defaults.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="ask" checked><span>Ask me before shipping<small>Off = ship every model with your rules automatically.</small></span></label>
+          <div class="field">
+            <label for="slo-err">Alarm: errors over <span class="val" data-for="slo-err"></span></label>
+            <input type="range" id="slo-err" min="0.5" max="10" step="0.5" value="3">
+          </div>
+          <div class="field">
+            <label for="slo-p95">Alarm: slow answers (p95) over <span class="val" data-for="slo-p95"></span></label>
+            <input type="range" id="slo-p95" min="200" max="1200" step="50" value="800">
+          </div>
+          <div class="field">
+            <label for="slo-acc">Alarm: thumbs-up under <span class="val" data-for="slo-acc"></span></label>
+            <input type="range" id="slo-acc" min="50" max="90" step="1" value="75">
+          </div>
+          <div class="btn-row"><button class="btn small" id="p-yolo"><i data-icon="dice"></i> YOLO rules</button><button class="btn small" id="p-careful"><i data-icon="check"></i> Careful rules</button></div>
+        </div>
+
+        <div class="card inside">
+          <h3><i data-icon="book"></i> Factory diary</h3>
+          <ul class="log" id="log" aria-live="polite"></ul>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-catch"><span class="tick"></span><span>Catch a sneaker: roll back a model that looked good in tests but was bad for real, before it causes an outage.</span></div>
+      <div class="chal" id="c-gate"><span class="tick"></span><span>Gatekeeper: let the eval gate catch a model that was peeking at the answers (data leakage).</span></div>
+      <div class="chal" id="c-streak"><span class="tick"></span><span>Calm week: reach 7 days in a row without an outage.</span></div>
+      <div class="chal" id="c-beat"><span class="tick"></span><span>Beat YOLO: finish all 30 days with a higher score than YOLO rules get in the very same factory.</span></div>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="flag"></i> Factory race: rules against rules</h3>
+      <div class="race-row">
+        <div>
+          <p style="margin:0 0 8px;font-weight:700">Run 30 different factories for 30 days each, with nobody pressing buttons except a sleepy person on call who reacts after 8 hours of alarms. Which rules win on average?</p>
+          <button class="btn primary small" id="race"><i data-icon="play"></i> Race 30 factories</button>
+          <p class="cap" id="race-note">YOLO = big-bang, no eval gate, no auto-rollback, no data checks. Careful = 10% canary, eval gate, auto-rollback, data checks. "Your rules" = what is set on the right now.</p>
+        </div>
+        <canvas id="racecv" class="cv" role="img" aria-label="Bar chart comparing average scores and outages of YOLO rules, careful rules and your rules"></canvas>
+      </div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>Making a model is only the first step. Real teams run a <b>line</b>: get data, train, test, put it on the shelf with its scores, ship it, watch it, and roll it back if it goes wrong.</li>
+      <li>Some models <b>look</b> great in tests but are bad for real users. One was peeking at the answers. Another got its clues measured differently in the real app. Tests alone can't catch everything.</li>
+      <li>Shipping to <b>everyone at once</b> (big-bang) means a bad model hurts everyone, and switching back takes hours.</li>
+      <li>A <b>canary</b> goes to a few users first. If the dashboard goes red, auto-rollback pulls it before most users ever see it. A <b>shadow</b> model answers in secret so nobody is hurt at all.</li>
+      <li>The careful rules give up a little speed but almost never cause outages, so over a month they win.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>Every 4 days a new model is made: 20 hours collecting data, 16 hours training, then tests.</li>
+      <li>Everyone checks the old quiz. The eval gate adds a surprise quiz on newer data and a stopwatch. Failing models are binned.</li>
+      <li>Passing models go on the shelf with their scores, a fingerprint of their data and their settings, so you can always find and restore any version.</li>
+      <li>Shipping sends some users (or all, or a secret copy of the traffic) to the new model. Each hour the dashboard measures errors, answer time and thumbs-ups.</li>
+      <li>If the new model breaks an alarm line for 3 hours, auto-rollback pulls it. If it stays healthy for a day, it takes over for everyone.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is a toy of the <span class="term">MLOps</span> loop: a <span class="term">training pipeline</span> feeding a <span class="term">model registry</span> (think MLflow: every version with its metrics, a data hash and its hyperparameters), then a <span class="term">progressive delivery</span> step, <span class="term">monitoring</span> against <span class="term">SLOs</span>, and <span class="term">rollback</span>.</p>
+        <ul>
+          <li><b>Offline vs online.</b> "Old quiz" is a reused validation set (and so slowly overfit by model selection). The eval gate adds a <span class="term">time-based holdout</span> and a latency test. That catches <span class="term">data leakage</span> (great offline, poor on later data) and latency regressions, but not <span class="term">training/serving skew</span>, where live features differ from training features. Only online exposure catches that.</li>
+          <li><b>Deploy strategies.</b> Big-bang: 100% at once; rollback means redeploying the old build (6 simulated hours). <span class="term">Canary</span>: 1–50% of traffic for 24 hours, then 100%. <span class="term">Shadow</span>: the candidate gets a mirrored copy of traffic (about 10% extra load), its responses are discarded, and promotion is manual when asking is on. <span class="term">Blue/green</span>: 100% switch with the old stack kept warm, so rollback is instant, but every user is exposed until it happens.</li>
+          <li><b>Monitoring.</b> 2000 requests/hour (2.6× in a spike). Errors are binomial; latency p50 grows with load and p95 ≈ 2.3 × p50; requests time out past ~900 ms. The "thumbs-up rate" is a noisy <span class="term">accuracy proxy</span> from 10% of users, smoothed over 4 hours: with a 1% canary that is about 2 labels per hour, so alarms get noisy and good models get rolled back by mistake. That is the canary-size trade-off.</li>
+          <li><b>SLOs.</b> Alarm lines are yours; a real outage is fixed at errors &gt; 5%, accuracy &lt; 70% or p95 &gt; 1 s for 2+ hours. Auto-rollback triggers on 3 consecutive hours of the candidate slice breaching any alarm line. Data checks are <span class="term">data validation</span> (schema and null checks, like TFDV or Great Expectations) with imputation.</li>
+          <li><b>Measured in Node</b> (30 days, 40 seeds, a simulated on-call human who acts after 8 alarm hours): YOLO rules average about 2100 points and 5 outages; careful rules about 2540 points and 0 outages; canary + auto-rollback without the gate about 2480; a 1% canary about 2450 because of false rollbacks.</li>
+        </ul>
+        <p>Reading: Sculley et al., "Hidden Technical Debt in Machine Learning Systems" (NeurIPS 2015); Google SRE book chapters on SLOs and canarying releases.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/ops-deploy-core.js"></script>
+  <script src="js/ops-deploy.js"></script>
+</body>
+</html>

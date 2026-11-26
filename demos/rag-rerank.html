@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Second Opinion · Explore ML</title>
+  <meta name="description" content="Two-stage retrieval with real models in your browser: a fast bi-encoder grabs 20 maybe-passages, then a careful cross-encoder reranker reads each one with your question and re-sorts them.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <style>
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .q-row { display: flex; gap: 8px; align-items: center; }
+    .q-row input { flex: 1; min-width: 0; font-size: 1rem; padding: 10px 12px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; }
+    .q-row input:focus { outline: none; border-color: var(--accent); }
+    .tries { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+    .tries button { border: 2px solid var(--line); background: var(--bg-2); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: .8rem; cursor: pointer; }
+    .tries button:hover { border-color: var(--accent); color: var(--accent); }
+    .stages { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .stg { flex: 1 1 180px; border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; font-weight: 800; font-size: .84rem; color: var(--muted); }
+    .stg b { font-family: var(--font-mono); color: var(--ink); }
+    .stg.on { border-color: var(--accent); color: var(--ink); }
+    .list { position: relative; display: grid; gap: 5px; }
+    .row { display: grid; grid-template-columns: 30px 64px minmax(0, 1fr) 54px; gap: 8px; align-items: center; border: 2px solid var(--line); border-radius: 10px; padding: 5px 8px; background: var(--card); font-size: .84rem; font-weight: 600; color: var(--ink-2); will-change: transform; }
+    .row .rk { font-family: var(--font-head); background: var(--muted); color: #fff; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-size: .8rem; }
+    .row.top3 .rk { background: var(--accent); }
+    .row .mv { font-family: var(--font-mono); font-size: .74rem; font-weight: 800; white-space: nowrap; }
+    .mv.up { color: var(--good); } .mv.down { color: var(--bad); } .mv.same { color: var(--muted); }
+    .row .sc { font-family: var(--font-mono); font-size: .74rem; text-align: right; }
+    .row.rel { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--card)); }
+    .row.rel .txt::before { content: "✓ answer · "; color: var(--good); font-weight: 800; }
+    .empty { color: var(--muted); font-weight: 700; font-size: .9rem; margin: 10px 0; }
+    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat { min-width: 0; padding: 8px 10px; }
+    .stat .v { font-size: 1.2rem; }
+    table.exam { width: 100%; border-collapse: collapse; font-size: .8rem; font-weight: 700; }
+    table.exam th { text-align: left; font-size: .68rem; text-transform: uppercase; color: var(--muted); padding: 2px 4px; }
+    table.exam td { padding: 3px 4px; border-top: 2px solid var(--line); }
+    table.exam td.n { text-align: center; font-family: var(--font-mono); }
+    @media (max-width: 520px) { .row { grid-template-columns: 26px 66px minmax(0, 1fr); gap: 6px; } .row .mv { font-size: .68rem; } .row .sc { display: none; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="rag" data-demo="rag-rerank">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="search"></i> RAG &amp; Retrieval</span>
+      <h1>Second <span class="em">Opinion</span></h1>
+      <p class="hero-sub">Searching is done in two steps. A <b>fast searcher</b> skims all 60 pages and grabs 20 that look about right. Then a <b>careful judge</b>, a second real AI, reads each of those 20 together with your question and re-sorts them. Fast-then-careful is how big search engines find the right page.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">I need two brains for this: a fast skimmer and a careful judge. Press <b>Wake up both models</b> (about 46 MB, downloaded once).</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <form class="q-row" id="qform">
+          <input type="text" id="q" aria-label="Your question" placeholder="Ask a question… e.g. How long do elephants live?" maxlength="140" autocomplete="off">
+          <button class="btn primary small" type="submit" id="go" disabled><i data-icon="search"></i> Search</button>
+        </form>
+        <div class="tries" id="tries" aria-label="Questions to try"></div>
+        <div class="stages">
+          <div class="stg" id="st1">1. Fast skimmer: 60 pages → top 20 · <b id="t1">-</b></div>
+          <div class="stg" id="st2">2. Careful judge: re-sorts the 20 · <b id="t2">-</b></div>
+        </div>
+        <div class="btn-row" style="margin-bottom:8px">
+          <div class="seg" id="view"><button type="button" data-v="before" class="on">Fast skimmer's order</button><button type="button" data-v="after">After the judge</button></div>
+        </div>
+        <div class="list" id="list" aria-live="polite"><p class="empty">Wake up the models, then ask a question.</p></div>
+        <p class="cap">Green rows really answer the exam question. Arrows show how far the judge moved each page.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The two models</h3>
+          <p class="muted" style="margin:0;font-size:.88rem"><b>Skimmer</b>: all-MiniLM-L6-v2 (23 MB) turns each page into 384 numbers once. <b>Judge</b>: ms-marco-MiniLM-L-6-v2 (23 MB) reads question + page together.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up both models</button>
+          <span class="ready-badge"><i data-icon="check"></i> Both awake</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+        <div class="card">
+          <h3><i data-icon="clock"></i> Speed</h3>
+          <div class="two">
+            <div class="stat"><div class="k">Skimmer per page (per question)</div><div class="v" id="p1">-</div></div>
+            <div class="stat"><div class="k">Judge per page (per question)</div><div class="v" id="p2">-</div></div>
+          </div>
+          <p class="cap" style="margin:0" id="why">The skimmer reads every page <b>once, ahead of time</b>. The judge has to re-read for every new question.</p>
+        </div>
+        <div class="card">
+          <h3><i data-icon="trophy"></i> The exam</h3>
+          <p class="muted" style="margin:0;font-size:.86rem">10 questions where we know the right page. Is it at the top, before and after the judge?</p>
+          <button class="btn primary small" id="exam" disabled><i data-icon="play"></i> Run the exam</button>
+          <div id="exam-out"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-jump"><span class="tick"></span><span>Jump to the top: find a question where the judge moves the right page up to #1.</span></div>
+      <div class="chal" id="c-exam"><span class="tick"></span><span>Run the exam and see whether the judge improves the score.</span></div>
+      <div class="chal" id="c-slow"><span class="tick"></span><span>Why two steps? Check how much slower the judge is per page than the skimmer.</span></div>
+      <div class="chal" id="c-own"><span class="tick"></span><span>Your own words: type a question that isn't a button, and see the order change.</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>The <b>skimmer</b> turned every page into a meaning code once. For your question it just compared codes: super fast, but it only checks "same topic".</li>
+      <li>The <b>judge</b> read your question and each page <b>together</b>, word by word, so it can tell "about elephants" from "says how long elephants live".</li>
+      <li>The judge is much slower per page, so it only gets the skimmer's top 20, never the whole library.</li>
+      <li>The exam measures how high the right page lands. A higher score after the judge means a better page goes into the chatbot's prompt.</li>
+    </ul></div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="layers"></i></div><h3>Prepare</h3><p>Ahead of time, the skimmer turns all 60 pages into codes of 384 numbers.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="zap"></i></div><h3>Skim</h3><p>Your question gets a code; the 20 closest page codes win. One quick sum per page.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="eye"></i></div><h3>Judge</h3><p>Glue question + page together and run the judge on each of the 20 pairs. It gives each a score.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="shuffle"></i></div><h3>Re-sort</h3><p>Order the 20 by the judge's score. The best few go to the chatbot.</p></div>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is <span class="term">retrieve-then-rerank</span>, the standard two-stage pipeline in search and RAG. Both models run in the browser with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js</a> 3.8.1 (ONNX Runtime Web, WASM), 8-bit quantised.</p>
+        <ul>
+          <li><b>Stage 1, bi-encoder:</b> <code>Xenova/all-MiniLM-L6-v2</code> encodes query and passage <i>separately</i> (mean pooling, L2-normalised, 384-d). Passage vectors are precomputed, so a query costs one encoder pass plus <code>N</code> dot products, which scales to millions with an ANN index. Weakness: everything about a passage must be squeezed into one vector before the query is known.</li>
+          <li><b>Stage 2, cross-encoder:</b> <code>Xenova/ms-marco-MiniLM-L-6-v2</code> (ONNX port of <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code>, a 6-layer BERT trained on MS MARCO passage ranking) takes <code>[CLS] query [SEP] passage [SEP]</code> and outputs one relevance logit. Full attention between query and passage tokens makes it far more accurate, but nothing can be precomputed: cost is one transformer pass per (query, passage) pair. Pairs are scored here in batches of 10 with padding.</li>
+          <li><b>Metrics:</b> <span class="term">MRR</span> = mean over queries of <code>1 / rank</code> of the first relevant passage (within the top 20); <span class="term">precision@3</span> = relevant passages in the top 3 ÷ 3. With exactly one relevant passage per query, P@3 is at most 0.33, so it is shown alongside "right page in top 1".</li>
+          <li><b>Latency:</b> timings are wall-clock on your device. The cross-encoder's per-pair cost times the corpus size shows why it is never run over the whole collection; reranking only the top 20 to 100 keeps it affordable. Stage 2 can only reorder what stage 1 found: if the right passage isn't in the top 20, reranking can't save it (recall@20 bounds the final quality).</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/1901.04085" target="_blank" rel="noopener">Nogueira &amp; Cho, Passage Re-ranking with BERT (2019)</a> · <a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">Sentence-BERT (2019)</a> · <a href="https://www.sbert.net/examples/applications/retrieve_rerank/README.html" target="_blank" rel="noopener">sentence-transformers: Retrieve &amp; Re-Rank</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/rag-rerank-core.js"></script>
+  <script src="js/rag-rerank.js"></script>
+</body>
+</html>

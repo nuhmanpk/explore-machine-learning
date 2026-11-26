@@ -202,9 +202,251 @@
         ["game-rocket", "Notice how this makes a great end-of-session reward.", null],
       ],
     },
+    {
+      id: "ship-it", title: "Ship AI to the real world", icon: "rocket", color: "#2a9d8f",
+      audience: ["teens", "adults"], age: "Ages 14+ · builders and the curious",
+      why: "What happens after training: give a model an open book with RAG, adapt it with fine-tuning, shrink it, ship it safely and keep it working when the world changes.",
+      steps: [
+        ["rag-chunk", "Cut documents into the right-sized pieces.", "Sweep chunk sizes and find the best one."],
+        ["rag-ground", "Open book beats closed book.", "Poison the library and watch the answer go wrong."],
+        ["rag-rerank", "A careful second judge fixes the search order."],
+        ["tune-transfer", "Start from a model that already knows a lot."],
+        ["tune-lora", "Fine-tune with a tiny adapter."],
+        ["tune-forget", "New skills can erase old ones, unless you replay."],
+        ["tune-distill", "Squeeze a big teacher into a small student."],
+        ["ops-quant", "Shrink the numbers, keep the smarts."],
+        ["ops-deploy", "Ship to a few users first, and roll back fast."],
+        ["ops-abtest", "Prove the new version is really better."],
+        ["ops-drift", "Notice when the world changes, and retrain."],
+      ],
+    },
   ];
 
-  // ---------- B. classroom plans ----------
+  // ---------- B. role tracks ----------
+  // Same shape as PATHS, plus: role group, a recommended level (set when the learner starts the track)
+  // and outcomes ("by the end you can..."). level: "beginner" | "intermediate" | "advanced".
+  const ROLE_GROUPS = [["all", "Everyone", "groups"], ["student", "Students", "teacher"], ["work", "Professionals", "wrench"], ["home", "Parents & carers", "heart"]];
+  const ROLES = [
+    {
+      id: "role-school", group: "student", level: "beginner", title: "School student", icon: "star", color: "#2f9bff",
+      audience: ["kids", "teens"], age: "Ages 10–15 · no maths needed",
+      why: "The big ideas behind the AI you already use, through games: teaching by example, brains made of numbers, learning from rewards, and why AI can be unfair.",
+      outcomes: ["Explain machine learning to a friend in one sentence", "Train three different kinds of model yourself", "Spot when an AI might be unfair or wrong"],
+      steps: [
+        ["intro-ml", "Notice that nobody writes the rule: Robo finds it from examples."],
+        ["sup-fruit", "See how a model can guess just by asking similar examples."],
+        ["vision-teach", "Teach a computer to see your own drawings."],
+        ["nn-car", "Watch a tiny brain learn to drive, generation by generation.", "Add a wall and see how long it takes to adapt."],
+        ["rl-maze", "Learning from rewards: no answers, just points."],
+        ["lang-tokens", "Find out how a chatbot chops up your words."],
+        ["diff-train", "Watch noise slowly turn into a picture."],
+        ["ethics-bias", "See how unfair data makes an unfair model."],
+        ["live-sketch", "Play charades with a real AI that has seen millions of pictures."],
+        ["live-scavenger", "Race a real object detector around your room."],
+      ],
+    },
+    {
+      id: "role-exam", group: "student", level: "intermediate", title: "Exam & coursework prep", icon: "book", color: "#5b5fe0",
+      audience: ["teens"], age: "Ages 14–18 · GCSE, A-level, IB, AP CS",
+      why: "The ML topics that show up in computer science and maths courses, with the real vocabulary and the formula behind each one.",
+      outcomes: ["Define training, test, overfitting, precision and recall correctly", "Describe gradient descent and backpropagation step by step", "Use Bayes' rule and confidence intervals in a worked example"],
+      steps: [
+        ["sup-line", "Gradient descent: follow the slope of the error downhill."],
+        ["sup-traintest", "Why we always grade a model on data it never saw."],
+        ["sup-overfit", "Bias vs variance: too simple, just right, memorising."],
+        ["sup-metrics", "Accuracy can lie. Learn precision, recall and the confusion matrix."],
+        ["unsup-kmeans", "Clustering without labels: the k-means loop."],
+        ["nn-neuron", "A neuron is a weighted sum and an activation."],
+        ["nn-backprop", "The chain rule, passed backwards through a network."],
+        ["prob-bayes", "Bayes' rule with base rates (the classic exam trap)."],
+        ["prob-clt", "Why sample averages form a bell curve."],
+        ["ens-boost", "Boosting: each new model fixes the last one's mistakes."],
+      ],
+    },
+    {
+      id: "role-college", group: "student", level: "advanced", title: "University / CS student", icon: "cpu", color: "#7c5cff",
+      audience: ["teens", "adults"], age: "Undergraduate level · calculus and linear algebra help",
+      why: "A tour of the core of a first ML course: optimisation, deep learning, attention, RL, boosting and generative models, each with the maths and a Python snippet.",
+      outcomes: ["Derive the update rules behind SGD, backprop and Q-learning", "Explain attention, embeddings and the VAE objective", "Reproduce each lesson in a few lines of numpy or PyTorch"],
+      steps: [
+        ["sup-line", "Least squares and gradient descent, side by side."],
+        ["nn-lr", "Learning rate: divergence, slow crawl and the sweet spot."],
+        ["nn-backprop", "Reverse-mode autodiff on a real network."],
+        ["nn-activation", "Why non-linearities matter (and vanishing gradients)."],
+        ["nn-dropout", "Regularisation: dropout and weight decay."],
+        ["unsup-pca", "PCA as the eigenvectors of the covariance matrix."],
+        ["lang-embed", "Embeddings as geometry: similarity is a dot product."],
+        ["lang-attend", "Scaled dot-product attention, one head at a time."],
+        ["rl-bandit", "Exploration vs exploitation: ε-greedy, UCB, Thompson."],
+        ["rl-maze", "Tabular Q-learning and the Bellman update."],
+        ["ens-gbm", "Gradient boosting as gradient descent in function space."],
+        ["gen-vae", "The VAE: reconstruction plus a KL term."],
+        ["diff-noise", "Diffusion: learn to predict the noise."],
+        ["graph-gnn", "Message passing on graphs."],
+        ["opt-tune", "Hyperparameter search without leaking the test set."],
+        ["tune-lora", "Low-rank adaptation: ΔW = BA."],
+        ["tune-distill", "Knowledge distillation with temperature-softened targets."],
+      ],
+    },
+    {
+      id: "role-developer", group: "work", level: "advanced", title: "Software developer", icon: "keyboard", color: "#0e9fb5",
+      audience: ["adults"], age: "For engineers building with LLMs and AI APIs",
+      why: "What is really going on behind the APIs you call: tokens, embeddings, sampling, retrieval, agents and tool use, prompt injection and running models on-device.",
+      outcomes: ["Reason about tokens, temperature and top-p when calling an LLM", "Build retrieval (RAG) on embeddings and know where it fails", "Design an agent loop with tools and defend it against prompt injection"],
+      steps: [
+        ["lang-tokens", "Tokens are what you pay for and what the model sees."],
+        ["lang-embed", "Embeddings: the vectors behind search and RAG."],
+        ["lang-attend", "Attention: how context flows between tokens."],
+        ["lang-temp", "Temperature, top-k and top-p, visualised."],
+        ["live-rag", "Real semantic search with a real embedding model, in the browser.", "Write a question that keyword search misses."],
+        ["rag-chunk", "Chunk size and overlap decide what retrieval can find."],
+        ["rag-ground", "Grounded answers with citations, and saying \"I don't know\"."],
+        ["rag-rerank", "Two-stage retrieval: fast bi-encoder, careful cross-encoder."],
+        ["tune-lora", "LoRA: fine-tune with a tiny fraction of the parameters."],
+        ["agent-loop", "The think, act, observe loop behind every agent."],
+        ["agent-tools", "Tool calling: when the model asks your code to act."],
+        ["agent-memory", "Context windows and memory strategies."],
+        ["ethics-inject", "Prompt injection, live. Then think about your own app."],
+        ["ethics-calibrate", "When to trust a model's confidence score."],
+        ["live-whisper", "On-device speech-to-text with ONNX and WebAssembly."],
+        ["live-mood", "A real classifier in a debounced, live UI loop."],
+        ["ops-quant", "Quantisation: why q8 models are small, fast and slightly different."],
+        ["ops-deploy", "Canary releases and automated rollback."],
+      ],
+    },
+    {
+      id: "role-analyst", group: "work", level: "intermediate", title: "Data analyst / data scientist", icon: "layers", color: "#e0883a",
+      audience: ["adults", "teens"], age: "For people who work with spreadsheets, SQL or pandas",
+      why: "The day-to-day craft of tabular ML: cleaning, features, sampling, honest evaluation, boosted trees, forecasting and explaining results.",
+      outcomes: ["Prepare messy data without leaking the answer", "Choose and read the right metric for an imbalanced problem", "Train, compare and explain gradient-boosted trees"],
+      steps: [
+        ["data-clean", "Missing values and outliers: fix them without fooling yourself."],
+        ["data-scale", "Why scale matters for distance-based models."],
+        ["data-features", "Feature engineering beats a fancier model."],
+        ["data-sampling", "Sampling bias and class imbalance."],
+        ["sup-traintest", "Train, validation, test, and why each exists."],
+        ["sup-metrics", "Precision, recall and threshold trade-offs."],
+        ["sup-forest", "Trees and random forests: the tabular workhorse."],
+        ["ens-xgb", "What XGBoost adds: regularisation and second-order steps."],
+        ["ens-cat", "Target leakage in categorical encoding."],
+        ["time-trend", "Trends and moving averages."],
+        ["time-forecast", "Forecasting with honest back-testing."],
+        ["time-anomaly", "Spotting anomalies in a stream."],
+        ["prob-clt", "Confidence intervals and the bootstrap."],
+        ["ethics-explain", "Explaining a model's prediction to a stakeholder."],
+        ["ops-drift", "Monitoring: catch drift before your metrics fall off a cliff."],
+        ["ops-abtest", "A/B tests done right, and why peeking lies."],
+      ],
+    },
+    {
+      id: "role-product", group: "work", level: "intermediate", title: "Product manager / business leader", icon: "target", color: "#2fbf62",
+      audience: ["adults"], age: "No coding · for people deciding what to build",
+      why: "Enough understanding to make good calls about AI products: what ML is good and bad at, which metric matters, where risk hides, and what LLMs and agents can really do.",
+      outcomes: ["Tell when a problem needs ML and when rules are enough", "Ask the right questions about metrics, bias and failure modes", "Understand what retrieval, agents and recommendations cost and risk"],
+      steps: [
+        ["intro-ml", "ML finds rules from examples: data is the product."],
+        ["sup-metrics", "The metric you pick decides who gets hurt by mistakes."],
+        ["sup-overfit", "Great demo scores that fail in the real world."],
+        ["ai-fails", "A gallery of real AI failure modes."],
+        ["ethics-bias", "Bias comes from data. Plan for it."],
+        ["ethics-calibrate", "Is 90% confident really right 90% of the time?"],
+        ["lang-follow", "How chatbots learned to follow instructions."],
+        ["unsup-recommend", "How recommendation engines decide what users see."],
+        ["live-rag", "Retrieval: how AI assistants look things up in your docs."],
+        ["rag-ground", "Grounding cuts hallucinations, but bad sources still give bad answers."],
+        ["tune-transfer", "Fine-tuning: why a few hundred examples can be enough."],
+        ["agent-loop", "Agents: what they can do, and where they go wrong."],
+        ["ops-abtest", "How to know if the new model is really better."],
+        ["ops-deploy", "Shipping safely: canaries, monitoring and rollback."],
+        ["ai-privacy", "Privacy: what data goes where."],
+        ["time-forecast", "Forecasts come with uncertainty. Ask for it."],
+      ],
+    },
+    {
+      id: "role-health", group: "work", level: "intermediate", title: "Healthcare & science", icon: "heart", color: "#d9487c",
+      audience: ["adults"], age: "For clinicians, researchers and science students",
+      why: "The statistics that decide whether a diagnostic model is safe: base rates, sensitivity and specificity, calibration, bias across groups and explainability.",
+      outcomes: ["Work out what a positive test really means using base rates", "Read sensitivity, specificity and calibration plots", "Question a model's fairness and explanations before trusting it"],
+      steps: [
+        ["prob-bayes", "A positive test for a rare disease is usually a false alarm."],
+        ["sup-metrics", "Sensitivity (recall) vs specificity, and the threshold between them."],
+        ["ethics-calibrate", "Calibration: do the probabilities mean what they say?"],
+        ["sup-traintest", "Hold-out data and why external validation matters."],
+        ["data-sampling", "Who is missing from the training data?"],
+        ["ethics-bias", "Performance gaps between groups."],
+        ["ethics-explain", "Which features drove this prediction?"],
+        ["vision-scan", "How image models scan for patterns, as in radiology."],
+        ["prob-clt", "Confidence intervals on a study's result."],
+        ["time-anomaly", "Anomaly detection, as in patient monitoring."],
+      ],
+    },
+    {
+      id: "role-creative", group: "work", level: "beginner", title: "Designer, artist & musician", icon: "palette", color: "#ff5c9a",
+      audience: ["teens", "adults"], age: "For creative people curious about generative AI",
+      why: "How image, sound and video generators really work, from pixels and latent spaces to diffusion and guidance, so you can use them (and question them) with confidence.",
+      outcomes: ["Explain how diffusion turns noise into an image", "Understand latent spaces and why prompts steer outputs", "Play with real on-device vision models"],
+      steps: [
+        ["vision-pixels", "To a computer, a picture is just a grid of numbers."],
+        ["gen-latent", "A latent space: a map where every point is an image."],
+        ["gen-vae", "Squeeze, then rebuild: the VAE."],
+        ["diff-train", "Diffusion: learning to remove noise."],
+        ["diff-guide", "Guidance: how a prompt steers the picture."],
+        ["diff-gan", "GANs: an artist and a critic who train each other."],
+        ["audio-music", "Music as patterns a model can learn."],
+        ["audio-pitch", "Pitch, overtones and the spectrum."],
+        ["vlm-match", "CLIP: how pictures and words meet."],
+        ["live-sketch", "Draw while a real CLIP model guesses live."],
+        ["live-depth", "Depth from a single photo, live from your camera."],
+        ["video-interp", "Making in-between frames for slow motion."],
+      ],
+    },
+    {
+      id: "role-switcher", group: "work", level: "intermediate", title: "Career switcher into ML", icon: "rocket", color: "#ff8a3d",
+      audience: ["adults"], age: "From any job · a structured first month",
+      why: "A structured route from zero to a working mental model of the field: classic ML, data work, deep learning, language models and responsible AI, ready for a proper course or bootcamp.",
+      outcomes: ["Hold a solid conversation about the whole ML landscape", "Know which skills to study next and why", "Have a portfolio of concepts you have actually played with"],
+      steps: [
+        ["intro-ml", "The one idea everything else is built on."],
+        ["sup-line", "Your first model: a line and gradient descent."],
+        ["sup-traintest", "Honest evaluation."],
+        ["sup-overfit", "Overfitting, the most common mistake."],
+        ["data-clean", "Real work starts with messy data."],
+        ["data-features", "Features: turning raw data into signal."],
+        ["sup-forest", "Trees and forests."],
+        ["ens-boost", "Boosting, the winner on tabular data."],
+        ["nn-neuron", "A neuron, the building block of deep learning."],
+        ["nn-backprop", "How networks learn: backpropagation."],
+        ["vision-scan", "Convolutions for images."],
+        ["lang-tokens", "How language models read."],
+        ["lang-attend", "Attention, the heart of transformers."],
+        ["live-rag", "Retrieval, a skill employers want."],
+        ["rag-ground", "A complete RAG loop with citations."],
+        ["tune-transfer", "Transfer learning and fine-tuning."],
+        ["ops-drift", "Models decay. Monitoring is part of the job."],
+        ["ops-deploy", "How models really get shipped."],
+        ["agent-loop", "Agents and tools."],
+        ["ethics-bias", "Responsible AI is part of the job."],
+      ],
+    },
+    {
+      id: "role-parent", group: "home", level: "beginner", title: "Parent or carer", icon: "groups", color: "#e0568b",
+      audience: ["adults"], age: "No tech background needed · great to do with your child",
+      why: "Understand the AI your kids meet every day: chatbots, recommendations and filters. Learn what it can and cannot do, and how to talk about safety and privacy at home.",
+      outcomes: ["Explain to your child how chatbots really produce answers", "Set sensible family rules about privacy and AI", "Recognise when AI is confidently wrong"],
+      steps: [
+        ["intro-ml", "What machine learning actually is, in four minutes."],
+        ["lang-follow", "How chatbots learn to sound helpful."],
+        ["ai-fails", "AI can be confidently wrong. Here's how."],
+        ["ai-privacy", "What happens to what we type and share."],
+        ["ethics-bias", "Why AI can be unfair, and what to watch for."],
+        ["ethics-inject", "How chatbots can be tricked."],
+        ["rl-hack", "AI does what we reward, not what we meant."],
+        ["live-mood", "Try a real AI together: can you fool it with sarcasm?"],
+      ],
+    },
+  ];
+
+  // ---------- C. classroom plans ----------
   // Each session: objectives, an unplugged warm-up (no computer), lessons, discussion, exit ticket, differentiation.
   const CLASSES = [
     {
@@ -422,15 +664,17 @@
   // Every problem as text: unknown lesson ids, duplicate plan ids, unknown audiences.
   function validate(catalog) {
     const idx = lessonIndex(catalog), problems = [], seen = new Set();
-    for (const p of [...PATHS, ...CLASSES]) {
+    for (const p of [...PATHS, ...ROLES, ...CLASSES]) {
       if (seen.has(p.id)) problems.push(`Duplicate plan id "${p.id}"`);
       seen.add(p.id);
       p.audience.forEach((a) => { if (!AUDIENCES.some(([k]) => k === a)) problems.push(`Plan "${p.id}": unknown audience "${a}"`); });
       lessonIds(p).forEach((id) => { if (!idx.has(id)) problems.push(`Plan "${p.id}": lesson "${id}" is not in CATALOG`); });
+      if (p.group && !ROLE_GROUPS.some(([k]) => k === p.group)) problems.push(`Role "${p.id}": unknown group "${p.group}"`);
+      if (p.group && !["beginner", "intermediate", "advanced"].includes(p.level)) problems.push(`Role "${p.id}": unknown level "${p.level}"`);
     }
     return problems;
   }
-  root.PLANS = { paths: PATHS, classes: CLASSES, audiences: AUDIENCES, validate, totalMinutes, lessonIndex, lessonIds };
+  root.PLANS = { paths: PATHS, roles: ROLES, roleGroups: ROLE_GROUPS, classes: CLASSES, audiences: AUDIENCES, validate, totalMinutes, lessonIndex, lessonIds };
 
   // ---------- page (plans.html only) ----------
   if (typeof document === "undefined" || !document.getElementById("plans-app") || !root.ML || !root.CATALOG) return;
@@ -466,7 +710,7 @@
     const next = ids.find((id) => !ML.progress.isDone(id));
     const cta = next
       ? `<a class="btn primary pl-cta" href="demos/${next}.html">${icon("play")} <span>${done ? "Continue" : "Start"}<span class="sr-only"> ${esc(p.title)}</span>: ${esc(IDX.get(next).d.name)}</span></a>`
-      : `<a class="btn" href="demos/${ids[0]}.html">${icon("trophy")} Path complete! Start again</a>`;
+      : `<a class="btn primary" href="certificate.html?claim=p:${p.id}">${icon("trophy")} Get my certificate</a> <a class="btn ghost" href="demos/${ids[0]}.html">Start again</a>`;
     const steps = p.steps.filter(([id]) => IDX.has(id)).map(([id, goal, tryThis], i) => {
       const L = IDX.get(id), on = ML.progress.isDone(id);
       return `<li class="pl-step${on ? " done" : ""}${id === next ? " next" : ""}" style="--c:${L.t.color}">
@@ -478,8 +722,11 @@
         </div>
       </li>`;
     }).join("");
-    return `<article class="plan card" id="${p.id}" data-kind="path" data-aud="${p.audience.join(" ")}" data-min="${totalMinutes(p, IDX)}" style="--c:${p.color}" aria-labelledby="${p.id}-h" tabindex="-1">
-      ${head(p, "path")}
+    const lvl = p.level ? LEVEL_NAMES[p.level] : "";
+    const roleBits = p.group ? `<div class="t-meta"><span class="chip lvl">${icon("gauge")} Sets your level: ${lvl}</span></div>
+      <ul class="pl-outcomes" aria-label="By the end you can">${p.outcomes.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : "";
+    return `<article class="plan card" id="${p.id}" data-kind="${p.group ? "role" : "path"}" data-group="${p.group || ""}" data-level="${p.level || ""}" data-aud="${p.audience.join(" ")}" data-min="${totalMinutes(p, IDX)}" style="--c:${p.color}" aria-labelledby="${p.id}-h" tabindex="-1">
+      ${head(p, "path")}${roleBits}
       ${ML.progress.bar(`Progress in ${p.title}`, done, ids.length)}
       <div class="pl-actions">${cta}
         <button type="button" class="btn ghost pl-toggle" aria-expanded="false" aria-controls="${p.id}-body">${icon("arrow-down")} <span>Show the steps</span></button>
@@ -512,7 +759,26 @@
     </article>`;
   }
 
+  const LEVEL_NAMES = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
   const app = document.getElementById("plans-app");
+  const rolesHost = document.getElementById("roles");
+  if (rolesHost) {
+    rolesHost.innerHTML = ROLES.map(pathCard).join("");
+    const rf = document.getElementById("role-filter");
+    rf.innerHTML = ROLE_GROUPS.map(([k, name, ic]) => `<button type="button" data-group="${k}" aria-pressed="${k === "all"}">${icon(ic)} ${name}</button>`).join("");
+    rf.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-group]");
+      if (!b) return;
+      rf.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      rolesHost.querySelectorAll(".plan").forEach((c) => c.classList.toggle("hidden", b.dataset.group !== "all" && c.dataset.group !== b.dataset.group));
+    });
+    // Starting a role track (or any lesson inside it) switches the whole site to that track's level.
+    rolesHost.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      const card = a && a.closest('.plan[data-kind="role"]');
+      if (card && card.dataset.level && ML.setLevel) ML.setLevel(card.dataset.level, true);
+    });
+  }
   document.getElementById("paths").innerHTML = PATHS.map(pathCard).join("");
   document.getElementById("classes").innerHTML = CLASSES.map(classCard).join("");
 
@@ -521,7 +787,7 @@
     const btn = card.querySelector(".pl-toggle"), body = card.querySelector(".pl-body");
     btn.setAttribute("aria-expanded", open);
     body.hidden = !open;
-    btn.querySelector("span").textContent = (open ? "Hide the " : "Show the ") + (card.dataset.kind === "path" ? "steps" : "sessions");
+    btn.querySelector("span").textContent = (open ? "Hide the " : "Show the ") + (card.dataset.kind === "class" ? "sessions" : "steps");
     btn.querySelector("svg").outerHTML = icon(open ? "arrow-up" : "arrow-down");
     if (remember && history.replaceState) {
       const u = new URL(location.href);
@@ -559,7 +825,7 @@
     const aud = filters.querySelector('input[name="aud"]:checked').value;
     const max = +filters.querySelector('input[name="time"]:checked').value;
     let shown = { path: 0, class: 0 };
-    document.querySelectorAll(".plan").forEach((c) => {
+    document.querySelectorAll('.plan:not([data-kind="role"])').forEach((c) => {
       const ok = (aud === "all" || c.dataset.aud.split(" ").includes(aud)) && (!max || +c.dataset.min <= max);
       c.classList.toggle("hidden", !ok);
       if (ok) shown[c.dataset.kind]++;

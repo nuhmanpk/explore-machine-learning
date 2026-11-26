@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Don't Forget! · Explore ML</title>
+  <meta name="description" content="Catastrophic forgetting, live: a small network learns Job A, then fine-tuning on Job B wipes it out. Fight back with replay, an EWC-style pull to the old weights, freezing and a smaller learning rate.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <link rel="stylesheet" href="tune-kit.css">
+  <style> #map { max-width: 460px; margin: 0 auto; } </style>
+</head>
+<body data-page="demo" data-topic="tune" data-demo="tune-forget">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="wrench"></i> Fine-tuning</span>
+      <h1>Don't <span class="em">Forget!</span></h1>
+      <p class="hero-sub">Robo learned <b>Job A</b>: colour the dots on the left. Now it practises <b>Job B</b> on the right, where the colours go the other way. Will it still remember Job A afterwards?</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say">Robo is learning Job A right now…</p>
+      </div>
+    </section>
+    <section class="stage">
+      <div class="canvas-box">
+        <p class="howto"><b>How to play:</b> press <b>Learn Job B</b> and watch the Job A line on the chart. Then change the helpers on the right, press <b>Rewind</b> and try again.</p>
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="image"></i> What Robo thinks <span class="stepc" id="steps">-</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="run" aria-pressed="false" disabled><i data-icon="play"></i> Learn Job B</button>
+            <button class="btn ghost small" id="rewind" disabled><i data-icon="reset"></i> Rewind to after Job A</button>
+          </div>
+        </div>
+        <canvas id="map" class="cv" role="img" aria-label="Colour map of Robo's guesses. Job A dots are circles on the left, Job B dots are squares on the right."></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--sup)"></i>blue</span><span><i style="background:var(--bad)"></i>red</span><span>● Job A dots (left) · ■ Job B dots (right) · ringed = saved in the notebook</span></div>
+        <div class="two" style="margin-top:10px">
+          <div class="stat"><div class="k">Job A (old job)</div><div class="v" id="aa">-</div></div>
+          <div class="stat"><div class="k">Job B (new job)</div><div class="v" id="ab">-</div></div>
+        </div>
+        <h3 class="subhead"><i data-icon="trend"></i> Scores on new test dots</h3>
+        <canvas id="chart" class="cv" role="img" aria-label="Chart of Job A and Job B accuracy over training steps"></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>Job A</span><span><i style="background:var(--rl)"></i>Job B</span><span>faint lines = your previous try</span></div>
+      </div>
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="settings"></i> Memory helpers</h3>
+          <div class="field">
+            <label for="replay">Replay old dots <span class="val"><b data-for="replay">0%</b></span></label>
+            <input type="range" id="replay" min="0" max="50" step="5" value="0">
+            <div class="hint">Robo kept a notebook of 30 Job A dots. This share of every practice batch comes from it.</div>
+          </div>
+          <div class="field">
+            <label for="ewc">Stay close to old knobs (EWC) <span class="val"><b data-for="ewc">0</b></span></label>
+            <input type="range" id="ewc" min="0" max="5" step="1" value="0">
+            <div class="hint">A rubber band pulls each knob back. Knobs that mattered most for Job A get the strongest bands.</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="freeze"> Freeze the first layer</label>
+          <div class="field">
+            <label for="lr">Learning speed <span class="val"><b data-for="lr">0.01</b></span></label>
+            <input type="range" id="lr" min="0" max="3" step="1" value="2">
+            <div class="hint">How big each nudge is.</div>
+          </div>
+          <p class="cap" style="margin:0">Changing a helper rewinds Robo to just after Job A.</p>
+        </div>
+      </aside>
+    </section>
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-forget"><span class="tick"></span><span>Oops: with no helpers, learn Job B and watch Job A drop below 50%.</span></div>
+      <div class="chal" id="c-replay"><span class="tick"></span><span>Notebook power: use replay to keep Job A above 85% while Job B gets above 90%.</span></div>
+      <div class="chal" id="c-ewc"><span class="tick"></span><span>Rubber bands: with replay at 0%, use EWC to keep Job A above 85%. What happens to Job B?</span></div>
+      <div class="chal" id="c-freeze"><span class="tick"></span><span>Is freezing enough? Freeze the first layer (no other helpers) and learn Job B.</span></div>
+    </section>
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>Robo has <b>one</b> brain for both jobs. Practising only Job B nudges every knob towards Job B, and nothing says "keep Job A working". So Job A falls apart: <b>catastrophic forgetting</b>.</li>
+      <li><b>Replay</b> mixes a few old dots into practice. Now every nudge has to keep both jobs happy, and Robo learns a map that does both.</li>
+      <li><b>EWC</b> ties the most important knobs with rubber bands. Strong bands save Job A, but if they are too strong Robo cannot learn Job B. It is a balancing act.</li>
+      <li><b>Freezing</b> just the first layer does not help much here: the later layers still flip the colours.</li>
+      <li>A smaller learning speed only slows the forgetting. Practise long enough and it still happens.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>Job A: 160 dots on the left, blue above a wavy line. Job B: 160 dots on the right, blue <b>below</b> the line.</li>
+      <li>Robo's brain (2 → 24 → 24 → 2) practises Job A for 400 small batches.</li>
+      <li>Robo copies 30 Job A dots into a notebook and remembers which knobs mattered most.</li>
+      <li>Then it practises Job B in batches of 32 dots, with the helpers you chose.</li>
+      <li>Every few steps it is tested on 400 fresh dots from each job.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p><span class="term">Catastrophic forgetting</span> (McCloskey &amp; Cohen, 1989): sequential gradient descent on task B moves shared weights with no constraint from task A's loss. The model is an MLP <code>2 → 24 → 24 → 2</code> (tanh, softmax), Adam, batch 32; task A is trained for 400 steps at lr 0.01, then task B begins from those weights (Adam state reset).</p>
+        <ul>
+          <li><span class="term">Experience replay / rehearsal</span>: a buffer of 30 task-A examples; a fraction p of each batch is drawn from it.</li>
+          <li><span class="term">EWC</span> (Kirkpatrick et al., 2017): add <code>(λ/2)·Σ<sub>i</sub> F<sub>i</sub>(θ<sub>i</sub> − θ*<sub>A,i</sub>)²</code>. Here F is the diagonal <span class="term">empirical Fisher</span> (mean squared per-example gradient of log p(y|x) over task-A data), normalised to mean 1; slider λ ∈ {0, 1, 3, 10, 30, 100}. The penalty gradient is added before the Adam update.</li>
+          <li><span class="term">Freezing</span> the first layer keeps low-level features but leaves the head free to overwrite task A. Lower learning rates just delay the drift.</li>
+          <li>The same tension appears when fine-tuning large models (losing general skills after narrow fine-tuning). Common fixes: mixing in pretraining data, regularising towards the base (KL or L2), and parameter-efficient methods like LoRA.</li>
+        </ul>
+      </div>
+    </details>
+    <div id="next-nav"></div>
+  </main>
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/tune-net.js"></script>
+  <script src="js/tune-ui.js"></script>
+  <script src="js/tune-forget-core.js"></script>
+  <script src="js/tune-forget.js"></script>
+</body>
+</html>

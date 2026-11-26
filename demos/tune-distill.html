@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher and Student · Explore ML</title>
+  <meta name="description" content="Knowledge distillation, live: a big teacher network learns a noisy spiral, then a tiny student learns from only a few dots, either from the hard labels or from the teacher's softened probabilities at temperature T.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <link rel="stylesheet" href="tune-kit.css">
+  <style> .tbars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } #tb { max-width: 340px; } </style>
+</head>
+<body data-page="demo" data-topic="tune" data-demo="tune-distill">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="wrench"></i> Fine-tuning</span>
+      <h1>Teacher and <span class="em">Student</span></h1>
+      <p class="hero-sub">A <b>big, slow teacher</b> brain studied 600 dots of a three-colour spiral (1 in 5 has the wrong colour!). A <b>tiny, fast student</b> only gets 60 of those dots. One student just sees the colours. The other also hears <b>how sure the teacher was</b>.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say">The teacher is studying first…</p>
+      </div>
+    </section>
+    <section class="stage">
+      <div class="canvas-box">
+        <p class="howto"><b>How to play:</b> press <b>Teach</b> and compare the two students' maps and scores. Hover or tap a map to see the teacher's "how sure" bars for that spot.</p>
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="teacher"></i> Three brains <span class="stepc" id="steps">-</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="run" aria-pressed="false" disabled><i data-icon="play"></i> Teach</button>
+            <button class="btn ghost small" id="restart" disabled><i data-icon="reset"></i> Start again</button>
+          </div>
+        </div>
+        <div class="figs">
+          <figure><figcaption><span>Teacher</span><span class="sc" id="tsc">-</span></figcaption><canvas id="m0" class="cv" role="img" aria-label="Teacher's colour map with all 600 dots"></canvas></figure>
+          <figure><figcaption><span style="color:var(--rl)">Student: colours only</span><span class="sc" id="hsc">-</span></figcaption><canvas id="m1" class="cv" role="img" aria-label="Map of the student that learned from hard labels"></canvas></figure>
+          <figure><figcaption><span style="color:var(--accent)">Student: teacher's hints</span><span class="sc" id="ssc">-</span></figcaption><canvas id="m2" class="cv" role="img" aria-label="Map of the student that learned from the teacher's soft targets"></canvas></figure>
+        </div>
+        <p class="cap">Students only see the 60 big dots (ringed dots have the wrong colour). Scores are on 600 fresh dots with the right colours.</p>
+        <div class="trio" style="margin-top:10px">
+          <div class="stat"><div class="k">Teacher</div><div class="v" id="tp">-</div></div>
+          <div class="stat"><div class="k" style="color:var(--rl)">Colours only</div><div class="v" id="hp">-</div></div>
+          <div class="stat"><div class="k" style="color:var(--accent)">Teacher's hints</div><div class="v" id="sp">-</div></div>
+        </div>
+        <h3 class="subhead"><i data-icon="trend"></i> Student scores while learning</h3>
+        <canvas id="chart" class="cv" role="img" aria-label="Chart of both students' test accuracy over steps"></canvas>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--rl)"></i>colours only</span><span><i style="background:var(--accent)"></i>teacher's hints</span><span><i style="background:var(--muted)"></i>teacher</span></div>
+      </div>
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="eye"></i> Teacher's hint for one spot</h3>
+          <canvas id="tb" class="cv" role="img" aria-label="Bars of the teacher's softened probabilities for the chosen spot at four temperatures"></canvas>
+          <p class="cap" id="tbcap" style="margin:0">Hover or tap a map. Higher temperature T makes the hint softer, so the small "maybe" answers show up: that is the <b>dark knowledge</b>.</p>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label for="T">Temperature T <span class="val"><b data-for="T">4</b></span></label>
+            <input type="range" id="T" min="1" max="10" step="1" value="4">
+            <div class="hint">How much the teacher's hints are softened.</div>
+          </div>
+          <div class="field">
+            <label for="alpha">Listen to the teacher (α) <span class="val"><b data-for="alpha">90%</b></span></label>
+            <input type="range" id="alpha" min="0" max="100" step="10" value="90">
+            <div class="hint">The rest of the lesson comes from the plain colours.</div>
+          </div>
+          <div class="field">
+            <label for="ns">Dots the students get <span class="val"><b data-for="ns">60</b></span></label>
+            <input type="range" id="ns" min="30" max="300" step="30" value="60">
+          </div>
+        </div>
+        <div class="card">
+          <h3><i data-icon="cpu"></i> Size and speed</h3>
+          <div class="bars" id="size"></div>
+          <p class="cap" style="margin:0" id="sizecap"></p>
+        </div>
+      </aside>
+    </section>
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-win"><span class="tick"></span><span>Good hints: train until the student with teacher's hints beats the colours-only student by 5 points or more.</span></div>
+      <div class="chal" id="c-dark"><span class="tick"></span><span>Dark knowledge: find a spot where, at T = 10, the teacher's second answer is at least 20%.</span></div>
+      <div class="chal" id="c-alpha"><span class="tick"></span><span>No hints: set α to 0% and train. Now both students learn the same way. Are their scores alike?</span></div>
+      <div class="chal" id="c-more"><span class="tick"></span><span>More dots: give the students 240+ dots and train. Does the gap get smaller?</span></div>
+    </section>
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>The teacher is big and studied lots of dots, so its map follows the spiral and ignores most wrong colours.</li>
+      <li>The colours-only student sees just 60 dots, and some are wrong. It has to guess the rest of the spiral and gets fooled by the fibs.</li>
+      <li>The hints student hears "this dot is 80% blue, 15% green, 5% red". That says much more per dot, and the teacher quietly fixes the wrong colours.</li>
+      <li>The small "maybe" numbers are <b>dark knowledge</b>: which wrong answers are nearly right. Temperature makes them big enough to learn from.</li>
+      <li>The student is about 30 times smaller and faster than the teacher, but nearly as good. That is why phones run distilled models.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>Make 600 spiral dots in 3 colours, and give 1 in 5 a wrong colour.</li>
+      <li>The teacher (2 → 32 → 32 → 3) studies all 600 dots.</li>
+      <li>Two identical students (2 → 6 → 3) start from the same random knobs. They both get only the first 60 dots.</li>
+      <li>Student 1 learns from the colours. Student 2 learns mostly from the teacher's softened "how sure" numbers.</li>
+      <li>Both are tested on 600 fresh dots with correct colours.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p><span class="term">Knowledge distillation</span> (Hinton, Vinyals &amp; Dean, 2015). Teacher logits t, student logits z; the student minimises <code>(1−α)·CE(y, softmax(z)) + α·T²·KL(softmax(t/T) ‖ softmax(z/T))</code>. The T² keeps gradient magnitudes comparable across temperatures: <code>∂/∂z = (1−α)(p − y) + α·T·(p<sub>T</sub> − q<sub>T</sub>)</code>.</p>
+        <ul>
+          <li>Teacher: MLP <code>2 → 32 → 32 → 3</code>, tanh, Adam lr 0.01 with L2 2·10⁻³, 500 full-batch steps on 600 points with 20% symmetric label noise. Students: <code>2 → 6 → 3</code> (39 parameters vs 1,251), trained on a 60-point <span class="term">transfer set</span> (a subset of the teacher's data), Adam lr 0.01, full batch.</li>
+          <li>Here the gain comes mostly from soft targets carrying far more information per example (Hinton's "3% of the data" result) and from the teacher denoising labels. With only 3 classes temperature matters less than on, say, 1,000 ImageNet classes.</li>
+          <li>"Speed" = multiply-adds per prediction (weights in the network): teacher 1,184, student 30.</li>
+          <li>Distillation is everywhere: DistilBERT, small LLMs trained on bigger models' outputs, and on-device vision models.</li>
+        </ul>
+      </div>
+    </details>
+    <div id="next-nav"></div>
+  </main>
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/tune-net.js"></script>
+  <script src="js/tune-ui.js"></script>
+  <script src="js/tune-distill-core.js"></script>
+  <script src="js/tune-distill.js"></script>
+</body>
+</html>

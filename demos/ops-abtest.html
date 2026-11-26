@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fair Race · Explore ML</title>
+  <meta name="description" content="A/B testing, live: two model versions race for simulated users. Confidence intervals, p-values, sample-size planning, the peeking problem shown with 200 A/A tests, and a Thompson-sampling bandit.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <style>
+    canvas.cv { width: 100%; background: var(--bg-2); border-radius: 12px; border: 2px solid var(--line); display: block; }
+    .two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { min-width: 0; }
+    .stat .v { font-size: 1.2rem; }
+    .stat .v small { font-size: .75rem; }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+    .seg button { font: inherit; font-weight: 800; font-size: .82rem; border: 0; background: var(--card); color: var(--ink); padding: 6px 12px; min-height: 36px; cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    .seg button:focus-visible, .chk input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .chk { display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: .9rem; min-height: 32px; }
+    .chk input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+    .verdict { font-weight: 800; font-size: .95rem; background: var(--bg-2); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+    .verdict.win { border-color: var(--good); }
+    .verdict.fake { border-color: var(--bad); }
+    .sizebox { font-family: var(--font-head); font-size: 1.6rem; line-height: 1.1; }
+    .sizebox small { display: block; font-family: var(--font-body); font-size: .8rem; font-weight: 700; color: var(--muted); }
+    .peek-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 640px) { .peek-grid { grid-template-columns: 1fr; } }
+    .peek-grid h4 { margin: 0 0 6px; font-family: var(--font-head); font-size: 1.05rem; }
+    .fpr { font-family: var(--font-head); font-size: 1.5rem; }
+    select.sel { width: 100%; }
+    .truth { font-weight: 800; color: var(--accent); min-height: 1.2em; font-size: .9rem; }
+  </style>
+</head>
+<body data-page="demo" data-topic="mlops" data-demo="ops-abtest">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="gauge"></i> MLOps: Models in the Real World</span>
+      <h1>Fair <span class="em">Race</span></h1>
+      <p class="hero-sub">Robo built a new game-recommending model, <b>B</b>. Is it really better than the old one, <b>A</b>? The only fair way to know: send real players to each and count how many click <b>Play</b>. But luck plays tricks, and stopping too early lets luck fool you.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say">Press <b>Play</b> and players start arriving. Each one is sent to A or B. Watch the two click rates, their wobbly "could be anywhere in here" bars, and the <b>p-value</b> line.</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="groups"></i> Players: <span id="nusers">0</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="play"><i data-icon="play"></i> Play</button>
+            <button class="btn small" id="more"><i data-icon="plus"></i> +500 players</button>
+            <button class="btn ghost small" id="newrace"><i data-icon="shuffle"></i> New race</button>
+          </div>
+        </div>
+        <canvas id="lanes" class="cv" role="img" aria-label="Players arriving and being sent to model A or model B; players who click Play light up."></canvas>
+        <canvas id="ci" class="cv" style="margin-top:8px" role="img" aria-label="Click rates of A and B with 95% confidence intervals"></canvas>
+        <p class="cap">Dot = click rate so far. Bar = 95% confidence interval: the real rate is probably somewhere inside. Bars shrink as more players arrive.</p>
+        <canvas id="pchart" class="cv" style="margin-top:8px" role="img" aria-label="p-value over time, with the 0.05 line"></canvas>
+        <p class="cap">p-value: "if A and B were really the same, how often would luck make a gap this big?" Below the red line (0.05) people call it a winner. Watch how it wiggles!</p>
+        <div class="field" style="margin-top:10px">
+          <label for="speed">Speed <span class="val" data-for="speed"></span></label>
+          <input type="range" id="speed" min="1" max="4" step="1" value="2">
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="flag"></i> Race rules</h3>
+          <div class="seg" id="mode" role="group" aria-label="How players are split">
+            <button data-v="fixed" aria-pressed="true">Fixed split</button>
+            <button data-v="bandit" aria-pressed="false">Bandit</button>
+          </div>
+          <div class="field" id="split-field">
+            <label for="split">Players sent to B <span class="val" data-for="split"></span></label>
+            <input type="range" id="split" min="10" max="90" step="5" value="50">
+          </div>
+          <p class="cap" id="mode-note" style="margin:0">Fixed split: a coin flip sends each player to A or B.</p>
+          <div class="field">
+            <label for="stop">When do we stop?</label>
+            <select id="stop" class="sel">
+              <option value="plan">At the planned number of players</option>
+              <option value="peek">As soon as p &lt; 0.05 (peeking!)</option>
+              <option value="never">Keep going</option>
+            </select>
+          </div>
+          <label class="chk"><input type="checkbox" id="aa"> A/A test: make A and B secretly identical</label>
+          <button class="btn small ghost" id="reveal" aria-pressed="false"><i data-icon="eye"></i> Reveal the true rates</button>
+          <div class="truth" id="truth"></div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="trophy"></i> Scoreboard</h3>
+          <div class="two">
+            <div class="stat"><div class="k">A clicks</div><div class="v" id="ra">-</div><div class="cap" id="na">0 players</div></div>
+            <div class="stat"><div class="k">B clicks</div><div class="v" id="rb">-</div><div class="cap" id="nb">0 players</div></div>
+          </div>
+          <div class="two">
+            <div class="stat"><div class="k">p-value</div><div class="v" id="pv">-</div></div>
+            <div class="stat"><div class="k">Planned</div><div class="v" id="plan">-</div><div class="cap">players per group</div></div>
+          </div>
+          <div class="verdict" id="verdict">No winner yet.</div>
+          <div class="two">
+            <div class="stat"><div class="k">Missed clicks: fixed</div><div class="v" id="rg-f">0</div></div>
+            <div class="stat"><div class="k">Missed clicks: bandit</div><div class="v" id="rg-b">0</div></div>
+          </div>
+          <p class="cap" style="margin:0">Missed clicks: how many more clicks we would have got by always using the truly better model. Both strategies see the same players.</p>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="ruler"></i> How many players do we need?</h3>
+          <div class="field">
+            <label for="base">A's usual click rate <span class="val" data-for="base"></span></label>
+            <input type="range" id="base" min="1" max="50" step="1" value="10">
+          </div>
+          <div class="field">
+            <label for="mde">Smallest win worth finding <span class="val" data-for="mde"></span></label>
+            <input type="range" id="mde" min="0.5" max="10" step="0.5" value="2">
+            <div class="hint">In percentage points: 10% → 12% is a 2-point win.</div>
+          </div>
+          <div class="sizebox"><span id="nsize">-</span><small>players in EACH group (<span id="ntotal">-</span> in total), to catch that win 8 times out of 10 with only a 5% chance of a fake winner</small></div>
+          <button class="btn small primary" id="useplan"><i data-icon="check"></i> Plan the race with this</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="dice"></i> The peeking problem: 200 races where nobody is better</h3>
+      <p class="cap" style="margin:0 0 8px">Each square is a whole A/A race (A and B are identical, so any "winner" is fake). Every race runs up to 1,000 players per group. <b>Peeking</b> checks the p-value every 25 players and stops at the first p &lt; 0.05. <b>Planned</b> only checks once, at the end.</p>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn primary small" id="runpeek"><i data-icon="play"></i> Run 200 A/A races</button>
+      </div>
+      <div class="peek-grid">
+        <div>
+          <h4 style="color:var(--bad)">Peeking: stop at first p &lt; 0.05</h4>
+          <canvas id="gpeek" class="cv" role="img" aria-label="Grid of 200 A/A races with peeking; red squares are fake winners"></canvas>
+          <p class="cap">Fake winners: <span class="fpr" id="fpr-peek">-</span></p>
+        </div>
+        <div>
+          <h4 style="color:var(--accent)">Planned: check once at the end</h4>
+          <canvas id="gfixed" class="cv" role="img" aria-label="Grid of 200 A/A races checked once; red squares are fake winners"></canvas>
+          <p class="cap">Fake winners: <span class="fpr" id="fpr-fixed">-</span></p>
+        </div>
+      </div>
+      <p class="cap">The promise of "p &lt; 0.05" is: only about 5 races in 100 (10 of these 200) show a fake winner. That promise only holds if you look once.</p>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-fake"><span class="tick"></span><span>Catch a fake winner: in an A/A test, watch the p-value dip below 0.05 even though A and B are identical.</span></div>
+      <div class="chal" id="c-size"><span class="tick"></span><span>Find the sample size for a 2-point lift (10% → 12%), and plan the race with it.</span></div>
+      <div class="chal" id="c-peek"><span class="tick"></span><span>Cry wolf: run 200 A/A races and see peeking find fake winners more than 10% of the time.</span></div>
+      <div class="chal" id="c-bandit"><span class="tick"></span><span>Beat fixed split with the bandit: in a race where A and B really differ, watch the bandit view until it has fewer missed clicks after 2,000 players.</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>An <b>A/B test</b> is a fair race: players are sent to A or B at random, so the only difference between the groups is the model.</li>
+      <li>Click rates wobble by luck. The <b>confidence interval</b> bars show how much. Early on they are huge and overlap.</li>
+      <li>The <b>p-value</b> asks: if A and B were the same, how surprising is this gap? It wiggles up and down a lot, even in an A/A test.</li>
+      <li>If you keep checking and stop the moment p dips below 0.05, luck will hand you a fake winner far more often than 5% of the time. That is <b>peeking</b>.</li>
+      <li>The fix: decide how many players you need <b>before</b> you start, then look once. Small wins need lots of players.</li>
+      <li>A <b>bandit</b> sends more players to whoever is doing better as it goes. It misses fewer clicks, but it is not a clean race, so its p-values are not trustworthy.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>Each player flips a coin (weighted by the split slider) to see A or B.</li>
+      <li>The player clicks Play with the model's secret true chance. We only see clicks, never the chance.</li>
+      <li>Click rate = clicks ÷ players for each model, with a 95% interval around it.</li>
+      <li>The z-test turns the gap between the rates into a p-value: big gap and lots of players = small p.</li>
+      <li>The bandit keeps a belief about each model's rate, makes a lucky guess from each belief, and sends the player to the bigger guess.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>Users are Bernoulli trials with hidden rates p<sub>A</sub>, p<sub>B</sub> (8–14%, B differs by −2 to +4 points, or equals A in A/A mode). The <span class="term">two-proportion z-test</span> uses the pooled estimate: <code>z = (p̂<sub>B</sub> − p̂<sub>A</sub>) / √(p̂(1 − p̂)(1/n<sub>A</sub> + 1/n<sub>B</sub>))</code>, two-sided <code>p = 2(1 − Φ(|z|))</code>. Intervals are 95% <span class="term">Wilson score intervals</span>, which behave better than ±1.96·SE for small n and rates near 0.</p>
+        <ul>
+          <li><span class="term">Sample size</span> per group for α = 0.05 (two-sided), power 1 − β = 0.8: <code>n = (z<sub>1−α/2</sub>√(2p̄(1−p̄)) + z<sub>1−β</sub>√(p<sub>1</sub>(1−p<sub>1</sub>) + p<sub>2</sub>(1−p<sub>2</sub>)))² / (p<sub>2</sub> − p<sub>1</sub>)²</code>. 10% → 12% needs 3,841 per group; halving the effect roughly quadruples n.</li>
+          <li><span class="term">Optional stopping</span> ("peeking"): with 40 looks the chance that a random walk of z ever crosses ±1.96 is far above 5% (about 25–30% here). Valid alternatives: fix the horizon; <span class="term">group-sequential</span> designs with alpha-spending boundaries (Pocock, O'Brien–Fleming); or always-valid <span class="term">sequential tests</span> (mSPRT, e-values) built to be checked continuously.</li>
+          <li>Under H₀ p-values are uniform on [0, 1], so a single fixed-horizon test has exactly α false positives; the 200-race grid estimates that rate with about ±3 points of noise.</li>
+          <li><span class="term">Thompson sampling</span>: Beta(1 + clicks, 1 + misses) posteriors; each user goes to the arm with the larger posterior draw. It minimises <span class="term">regret</span> <code>Σ<sub>t</sub> (max(p<sub>A</sub>, p<sub>B</sub>) − p<sub>arm(t)</sub>)</code>, but adaptive allocation biases the naive z-test and starves the losing arm of data, so bandits optimise reward rather than give a clean estimate.</li>
+          <li>Both strategies share <span class="term">common random numbers</span>: each user has one uniform draw u and converts on arm k iff u &lt; p<sub>k</sub>, so their regrets are directly comparable.</li>
+        </ul>
+        <p>Further reading: Kohavi, Tang and Xu (2020), <i>Trustworthy Online Controlled Experiments</i>; Johari et al. (2017), <i>Peeking at A/B Tests</i>; Russo et al. (2018), <i>A Tutorial on Thompson Sampling</i>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/ops-abtest-core.js"></script>
+  <script src="js/ops-abtest.js"></script>
+</body>
+</html>

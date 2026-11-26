@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sketch Charades · Explore ML</title>
+  <meta name="description" content="Draw the secret word before the timer runs out while CLIP, a real picture-and-words AI model, shouts its guesses live in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <style>
+    .game-head { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .secret { font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+    .secret small { display: block; font-family: var(--font-body, inherit); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .secret b { color: var(--accent); }
+    .clock { font-family: var(--font-head); font-size: 1.6rem; font-weight: 700; min-width: 3.2ch; text-align: right; }
+    .clock.low { color: var(--bad); }
+    .timebar { grid-column: 1 / -1; height: 12px; border-radius: 999px; background: var(--bg-2); border: 2px solid var(--line); overflow: hidden; }
+    .timebar > span { display: block; height: 100%; width: 100%; background: var(--good); border-radius: 999px; }
+    .timebar.low > span { background: var(--bad); }
+    .pad-wrap { position: relative; max-width: 440px; margin: 0 auto; }
+    #pad { background: #fff; border: 3px solid var(--line); border-radius: 14px; cursor: crosshair; display: block; }
+    .pad-wrap .overlay-msg { top: 40%; font-size: 1.15rem; }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 10px; }
+    .bar-row.secret-row .bl { color: var(--good); }
+    .bar-row.secret-row .bt { border-color: var(--good); }
+    .bar-row .bl .rk { color: var(--muted); font-size: .8rem; margin-right: 4px; }
+    .bubble.shout { font-size: 1.2rem; }
+    .rounds { display: flex; gap: 6px; flex-wrap: wrap; min-height: 26px; }
+    .rounds i { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; font-style: normal; font-size: .72rem; font-weight: 800; background: var(--bg-2); border: 2px solid var(--line); color: var(--muted); }
+    .rounds i.w { background: var(--good); border-color: var(--good); color: #fff; }
+    .rounds i.l { background: var(--bad); border-color: var(--bad); color: #fff; }
+    .rounds i.now { border-color: var(--accent); color: var(--accent); }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .stats .stat .v { font-size: 1.35rem; }
+    @media (prefers-reduced-motion: reduce) { .bar-row .bf, .timebar > span { transition: none !important; } .bubble.pop { animation: none; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-sketch">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="gamepad"></i> Live AI Lab · Game</span>
+      <h1>Sketch <span class="em">Charades</span></h1>
+      <p class="hero-sub">You get a secret word. Draw it! A real AI model called <b>CLIP</b> looks at your drawing and shouts its guesses. Can you make it say your word before the clock runs out?</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">I'm great at charades, but first I need my <b>picture-and-words brain</b>. Press <b>Wake up the model</b>, then <b>Start game</b>!</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="game-head">
+          <div class="secret" id="secret"><small>Secret word</small>Press Start game</div>
+          <div class="clock" id="clock" aria-label="seconds left">30</div>
+          <div class="timebar" id="timebar"><span></span></div>
+        </div>
+        <div class="pad-wrap">
+          <canvas id="pad" role="img" aria-label="Drawing pad. Draw with your mouse, finger or pen."></canvas>
+          <div class="overlay-msg" id="msg"></div>
+        </div>
+        <div class="tools">
+          <div class="seg" id="brush" aria-label="Brush size"><button data-s="6">Thin</button><button data-s="12" class="on">Medium</button><button data-s="22">Fat</button></div>
+          <button class="btn small ghost" id="undo"><i data-icon="reset"></i> Undo</button>
+          <button class="btn small ghost" id="clear"><i data-icon="eraser"></i> Clear</button>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The model</h3>
+          <p class="muted" style="margin:0;font-size:.9rem">A real CLIP model (about <b>150 MB</b>, downloaded once, then it runs right here in your browser). If you played <b>Words ↔ Pictures</b>, it's already saved.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up the model</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and ready</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="gamepad"></i> Game</h3>
+          <div class="field">
+            <span class="lbl">Mode</span>
+            <div class="seg" id="mode"><button data-m="easy" class="on">Easy: in my top 3</button><button data-m="hard">Hard: my #1 guess</button></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="start" disabled><i data-icon="play"></i> Start game</button>
+            <button class="btn ghost" id="pass" disabled><i data-icon="shuffle"></i> Pass</button>
+          </div>
+          <div class="rounds" id="rounds" aria-label="Rounds"></div>
+          <div class="stats">
+            <div class="stat"><div class="k">Round</div><div class="v" id="s-round">-</div></div>
+            <div class="stat"><div class="k">Score</div><div class="v" id="s-score">0</div></div>
+            <div class="stat"><div class="k">Best</div><div class="v" id="s-best">0</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="trophy"></i> Robo's guesses</h3>
+          <div class="bars" id="bars"><p class="muted" style="margin:0">Wake up the model, then draw something.</p></div>
+          <div class="field">
+            <span class="lbl">Robo reads each word as…</span>
+            <select id="template" aria-label="Prompt template"></select>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-win"><span class="tick"></span><span>Win a round: make Robo guess your secret word in time.</span></div>
+      <div class="chal" id="c-hard"><span class="tick"></span><span>Hard mode hero: win a round where your word is Robo's #1 guess.</span></div>
+      <div class="chal" id="c-game"><span class="tick"></span><span>Big scorer: get 600 points or more in one 5-round game.</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>Robo never saw your drawing before, and nobody taught it "this squiggle is a cat". It still guessed!</li>
+      <li>CLIP learned from 400 million pictures with captions found online. It learned which pictures go with which words.</li>
+      <li>Every half second or so, Robo turned your drawing into a list of 512 numbers and compared it with the numbers for all 32 secret words.</li>
+      <li>More strokes changed the numbers, so the guesses jumped around. Big, clear shapes are easiest for it.</li>
+    </ul></div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="chat"></i></div><h3>Learn the words</h3><p>Once, at the start, the "word brain" turns every secret word into 512 numbers, like "a simple black and white drawing of a cat".</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="pencil"></i></div><h3>You draw</h3><p>A little after each stroke, Robo takes a snapshot of your drawing.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="image"></i></div><h3>Picture numbers</h3><p>The "picture brain" chops the snapshot into 49 squares and squeezes it into its own 512 numbers.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="ruler"></i></div><h3>Compare</h3><p>The picture's numbers are compared with every word's numbers. The closest words become Robo's guesses.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="trophy"></i></div><h3>Score!</h3><p>If your secret word is high enough on the list before time runs out, you win points. Faster = more.</p></div>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is <span class="term">zero-shot image classification</span> with OpenAI's <span class="term">CLIP</span> ViT-B/32, running entirely on-device via <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js</a> and ONNX Runtime WebAssembly. Model: <code>Xenova/clip-vit-base-patch32</code>, 8-bit quantised text encoder (~65 MB) and vision encoder (~89 MB), the same files as the <a href="vlm-match.html">Words ↔ Pictures</a> lesson, so the browser cache is shared. Drawings never leave the device.</p>
+        <ul>
+          <li><b>Contrastive training:</b> an image encoder and a text encoder were trained together on ~400M (image, caption) pairs with a symmetric InfoNCE loss: within each batch the true pairs must have higher cosine similarity than every mismatched pair. The result is a shared 512-d embedding space.</li>
+          <li><b>Zero-shot:</b> no drawing data or fine-tuning. Each word is wrapped in a <span class="term">prompt template</span> (default <code>"a simple black and white drawing of a {}"</code>), encoded once and cached. Each snapshot is resized to 224×224, split into 7×7 patches of 32 px, encoded, L2-normalised, and scored with <code>p = softmax(100 · cos(image, text))</code> over all words. Try the other templates: wording alone shifts accuracy noticeably, which is why the CLIP paper averages many templates ("prompt ensembling").</li>
+          <li><b>Equivalent pipeline:</b> this is what <code>pipeline("zero-shot-image-classification")</code> does, but split into its two encoders so the text side runs once instead of on every snapshot.</li>
+          <li><b>Throttling:</b> the image encoder runs at most once per ~600 ms and never overlaps itself; a new snapshot is taken only if the drawing changed. On a laptop CPU one pass takes roughly 0.1 to 0.5 s.</li>
+          <li><b>Failure modes:</b> CLIP saw mostly photos, so sketches are out of distribution. It is biased toward words that look "drawing-like", can be swayed by written text in the image (typographic attacks), and confuses similar silhouettes (sun/flower, cat/dog). The softmax always picks something, even for a blank page, so probabilities are not calibrated confidence.</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Radford et al., Learning Transferable Visual Models From Natural Language Supervision (2021)</a> · <a href="https://quickdraw.withgoogle.com/" target="_blank" rel="noopener">Quick, Draw! (a classifier trained on sketches)</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-sketch-core.js"></script>
+  <script src="js/live-sketch.js"></script>
+</body>
+</html>

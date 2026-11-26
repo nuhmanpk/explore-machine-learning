@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shrink Ray · Explore ML</title>
+  <meta name="description" content="Train a small neural network live, then squash its numbers from 32 bits down to 16, 8, 4, 3 and 2 bits. Watch size, speed and accuracy trade off, compare per-tensor and per-channel scales, and rescue tiny models with quantisation-aware training.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <style>
+    canvas.cv { width: 100%; background: var(--bg-2); border-radius: 12px; border: 2px solid var(--line); display: block; }
+    .stat .v { font-size: 1.25rem; }
+    .stat { min-width: 0; padding: 8px 10px; }
+    .stats.q { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .toggle { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; font-size: .9rem; cursor: pointer; }
+    .toggle input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; margin-top: 2px; }
+    .toggle small { display: block; font-weight: 700; color: var(--muted); font-size: .78rem; }
+    .seg button { padding: 6px 10px; font-size: .86rem; }
+    .seg button:disabled { opacity: .4; cursor: not-allowed; }
+    .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .maps .who { font-weight: 800; font-size: .85rem; margin: 0 0 4px; }
+    @media (max-width: 520px) { .maps { grid-template-columns: 1fr; } }
+    .stat .v small { font-size: .78rem; }
+    .lowbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="mlops" data-demo="ops-quant">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="gauge"></i> MLOps · Models in the real world</span>
+      <h1>Shrink <span class="em">Ray</span></h1>
+      <p class="hero-sub">A brain stores every wire strength as a long, precise number: 32 bits each. Phones, watches and web pages want models that are <b>small</b> and <b>fast</b>. The shrink ray rounds every number onto a short ruler with only a few marks. Fewer marks = fewer bits = tinier model. But round too hard and the brain gets confused.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">First I'm training a small brain (648 wires and 49 extra numbers) to tell the two spiral arms apart. Watch the map on the left fill in. Then point the shrink ray at it!</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="network"></i> Training steps: <span id="steps">0</span></h3>
+          <div class="btn-row">
+            <button class="btn small" id="retrain"><i data-icon="shuffle"></i> New brain</button>
+          </div>
+        </div>
+        <div class="maps">
+          <div><p class="who">Full-size brain (32-bit)</p><canvas id="mapF" class="cv" role="img" aria-label="Decision map of the full-precision network with the spiral test dots"></canvas></div>
+          <div><p class="who" id="mapQ-title">Shrunk brain</p><canvas id="mapQ" class="cv" role="img" aria-label="Decision map of the quantised network with the spiral test dots"></canvas></div>
+        </div>
+        <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>arm A</span><span><i style="background:var(--warn)"></i>arm B</span><span><i style="background:transparent;border:2px solid var(--bad)"></i>dot the brain gets wrong</span></div>
+        <p class="cap">Shading is the brain's guess for every spot. When the shrunk map gets blotchy and dots turn red-ringed, rounding has broken the brain.</p>
+
+        <h3 style="margin:16px 0 8px"><i data-icon="ruler"></i> The wires and the ruler</h3>
+        <div class="seg" id="layer" role="group" aria-label="Which layer"><button data-l="0">Layer 1 (48 wires)</button><button data-l="1" class="on">Layer 2 (576 wires)</button><button data-l="2">Layer 3 (24 wires)</button></div>
+        <canvas id="hist" class="cv" style="margin-top:8px" role="img" aria-label="Histogram of wire strengths in the chosen layer with the marks of the quantisation ruler drawn as vertical lines"></canvas>
+        <div class="lowbar"><span class="cap" id="hist-cap" style="margin:0"></span><button class="btn small ghost" id="row"><i data-icon="arrow-right"></i> Next row</button></div>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="zap"></i> Shrink ray settings</h3>
+          <div class="field">
+            <span class="lbl">Bits per wire</span>
+            <div class="seg" id="bits" role="group" aria-label="Bits per weight"><button data-b="32" class="on">32</button><button data-b="16">16</button><button data-b="8">8</button><button data-b="4">4</button><button data-b="3">3</button><button data-b="2">2</button></div>
+            <div class="hint" id="bits-hint"></div>
+          </div>
+          <div class="field">
+            <span class="lbl">One ruler for…</span>
+            <div class="seg" id="gran" role="group" aria-label="Scale granularity"><button data-g="t" class="on">the whole layer</button><button data-g="c">each row</button></div>
+            <div class="hint">Real names: per-tensor or per-channel scale.</div>
+          </div>
+          <div class="field">
+            <span class="lbl">Ruler shape</span>
+            <div class="seg" id="sym" role="group" aria-label="Symmetric or asymmetric"><button data-s="1" class="on">centred on 0</button><button data-s="0">fits min to max</button></div>
+            <div class="hint">Real names: symmetric or asymmetric (with a zero-point).</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="act"><span>Shrink the signals too<small>Round the numbers passed between layers (activations), not just the wires.</small></span></label>
+          <button class="btn primary small" id="qat" disabled><i data-icon="wrench"></i> Practise while shrunk (QAT)</button>
+          <p class="cap" style="margin:0" id="qat-cap">Fine-tunes the brain for 150 steps while it feels the rounding, so it learns to live with it.</p>
+        </div>
+        <div class="card">
+          <h3><i data-icon="gauge"></i> Shrunk brain</h3>
+          <div class="stats q">
+            <div class="stat"><div class="k">Size</div><div class="v" id="s-size">-</div></div>
+            <div class="stat"><div class="k">Smaller by</div><div class="v" id="s-x">-</div></div>
+            <div class="stat"><div class="k">Accuracy</div><div class="v" id="s-acc">-</div></div>
+            <div class="stat"><div class="k">Full-size acc.</div><div class="v" id="s-facc">-</div></div>
+            <div class="stat"><div class="k">Pretend chip time</div><div class="v" id="s-us">-</div></div>
+            <div class="stat"><div class="k">Memory</div><div class="v" id="s-mem">-</div></div>
+          </div>
+          <p class="cap">Chip time and memory are for a pretend tiny chip that does small whole numbers faster than long decimals.</p>
+        </div>
+        <div class="card">
+          <h3><i data-icon="trend"></i> Size vs smarts (every setting you tried)</h3>
+          <canvas id="pareto" class="cv" role="img" aria-label="Scatter chart: model size in bytes left to right, accuracy bottom to top, one dot per setting tried, with the best-trade-off line"></canvas>
+          <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>shrunk</span><span><i style="background:var(--good)"></i>after QAT</span><span><i style="background:var(--warn)"></i>best trade-offs</span></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-kb"><span class="tick"></span><span>Pocket size: get the brain under 1 KB (1024 bytes) while still at least 90% accurate.</span></div>
+      <div class="chal" id="c-break"><span class="tick"></span><span>Find where it breaks: shrink to 2 bits with one ruler for the whole layer and watch accuracy crash.</span></div>
+      <div class="chal" id="c-qat"><span class="tick"></span><span>Rescue 3-bit: at 3 bits (whole-layer ruler, centred), use QAT to win back at least 3 accuracy points.</span></div>
+      <div class="chal" id="c-chan"><span class="tick"></span><span>Fit the ruler: find a bit setting where "each row" gets clearly more accurate than "the whole layer".</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>The brain learned with long, exact numbers. The shrink ray rounds each one to the nearest mark on a ruler. With <b>b</b> bits the ruler has about 2<sup>b</sup> marks.</li>
+      <li>8 bits (256 marks) is so fine that the brain barely notices, and it's 3 times smaller. That's why so many phone and web models use 8-bit numbers.</li>
+      <li>At 2 bits there are only 3 or 4 marks. Most wires get squashed to the same few values and the spiral falls apart.</li>
+      <li>A ruler per row fits each row's own range, so small wires don't all get rounded to zero. It costs a few extra bytes for the extra rulers.</li>
+      <li>Practising while shrunk (QAT) lets the brain move its wires to spots that survive rounding, and wins back a lot of the lost accuracy.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>Train a 2 → 24 → 24 → 1 brain on the spiral using normal 32-bit numbers.</li>
+      <li>For each layer (or each row) find the biggest wire. Space the ruler marks evenly so the end marks reach it.</li>
+      <li>Store each wire as just the number of its nearest mark (a small whole number), plus one scale number per ruler.</li>
+      <li>To use the brain, multiply the mark numbers back by the scale and run it as usual.</li>
+      <li>QAT: train a bit more, rounding in the forward pass but nudging the hidden exact numbers as if rounding weren't there.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is <span class="term">uniform affine quantisation</span> of a 697-parameter MLP (tanh hidden layers, sigmoid output, Adam, full batch, 300 training points, 600 test points). Symmetric: <code>s = max|w| / (2<sup>b−1</sup> − 1)</code>, <code>q = clamp(round(w / s), −(2<sup>b−1</sup>−1), 2<sup>b−1</sup>−1)</code>, <code>ŵ = s·q</code>. Asymmetric: <code>s = (max − min) / (2<sup>b</sup> − 1)</code>, zero-point <code>z = round(−min / s)</code>, <code>ŵ = s·(q − z)</code>.</p>
+        <ul>
+          <li><b>PTQ vs QAT.</b> Post-training quantisation just rounds a trained model. <span class="term">Quantisation-aware training</span> fine-tunes with fake-quantised weights in the forward pass and the <span class="term">straight-through estimator</span> (∂ŵ/∂w ≈ 1) in the backward pass, on float "shadow" weights. Here: 150 Adam steps at lr 0.005.</li>
+          <li><b>Granularity.</b> Per-channel scales (one per output row) fit each row's range and lower the rounding error; they're standard for conv/linear weights in int8 toolchains. Activations here use a fixed [−1, 1] range (tanh), so no calibration is needed; real PTQ calibrates activation ranges on sample data.</li>
+          <li><b>Size</b> counts packed b-bit weights, 32-bit biases (int8 schemes usually keep int32 biases) and one fp32 scale (+1 byte zero-point) per group. "16-bit" here is int16, not fp16/bf16. Chip time is a made-up cost model, only for the shape of the trade-off.</li>
+          <li><b>In practice.</b> ONNX Runtime and PyTorch export int8 models (dynamic or static quantisation, QDQ graphs). The Live AI Lab downloads <code>q8</code> ONNX models for exactly this reason, and Mood Racer showed that the 8-bit version's scores differ slightly from full precision. LLMs go further: 4-bit weight-only methods like GPTQ and AWQ, and formats like NF4.</li>
+          <li><b>Measured in Node</b> (seed 3/5, 1500 steps): float ≈ 99.7%; 8-bit any scheme ≈ 99.7%; 3-bit per-tensor symmetric ≈ 92% → about 99% after QAT; 2-bit per-tensor ≈ 28–33% (worse than guessing: the boundary flips), per-channel 2-bit 80–99%.</li>
+        </ul>
+        <p>Reading: Jacob et al., "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference" (2018, arXiv:1712.05877).</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/ops-quant-core.js"></script>
+  <script src="js/ops-quant.js"></script>
+</body>
+</html>

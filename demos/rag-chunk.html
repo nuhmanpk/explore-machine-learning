@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chop the Book · Explore ML</title>
+  <meta name="description" content="Cut a long handbook into chunks and watch retrieval succeed or fail: too big buries the answer, too small cuts it in half, and overlap glues the halves back together.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    canvas.cv { width: 100%; background: var(--canvas-bg); border-radius: 12px; border: 2px solid var(--line); display: block; }
+    #strip { cursor: pointer; }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .stat { min-width: 0; padding: 8px 10px; }
+    .stat .v { font-size: 1.3rem; }
+    .qlist { display: grid; gap: 4px; max-height: 360px; overflow: auto; padding-right: 2px; }
+    .qbtn { display: flex; gap: 8px; align-items: center; text-align: left; border: 2px solid var(--line); background: var(--card); color: var(--ink-2); border-radius: 10px; padding: 5px 8px; font: inherit; font-weight: 700; font-size: .84rem; cursor: pointer; }
+    .qbtn:hover { border-color: var(--accent); }
+    .qbtn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+    .qbtn .st { flex: none; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; border-radius: 999px; padding: 2px 7px; color: #fff; min-width: 52px; text-align: center; }
+    .st.hit { background: var(--good); } .st.split { background: var(--warn); color: #3a2a00; } .st.buried { background: #8a5cf6; } .st.miss { background: var(--bad); }
+    .pick { margin-top: 10px; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); }
+    .pick h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .95rem; }
+    .pick .txt { font-size: .9rem; line-height: 1.55; color: var(--ink-2); font-weight: 600; margin: 0; }
+    .pick mark { background: color-mix(in srgb, var(--good) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .pick mark.part { background: color-mix(in srgb, var(--warn) 45%, transparent); }
+    .pick .unread { opacity: .38; }
+    .pick .stop { display: inline-block; font-size: .68rem; font-weight: 800; color: #fff; background: #8a5cf6; border-radius: 6px; padding: 0 5px; margin: 0 3px; vertical-align: 1px; }
+    .pick .lost { margin: 6px 0 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .rng-row { display: flex; gap: 8px; align-items: center; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="rag" data-demo="rag-chunk">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="search"></i> RAG &amp; Retrieval</span>
+      <h1>Chop the <span class="em">Book</span></h1>
+      <p class="hero-sub">Robo can't search a whole book at once, so the book gets chopped into pieces called <b>chunks</b>. For every question, Robo picks the chunk that matches best. If the answer is cut in half, or lost inside a giant chunk, Robo can't answer. How big should the pieces be?</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">This is my Junior Ranger handbook, chopped into tiny 20-word pieces. Lots of answers got <b>cut in half</b>! Drag the <b>chunk size</b> slider and watch the colours change.</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="book"></i> The handbook, chopped into <span id="nchunks">0</span> chunks</h3>
+        </div>
+        <canvas id="strip" class="cv" role="img" aria-label="Every word of the book as a small block, row by row. Blocks share a colour when they are in the same chunk. Answer words are underlined; the chosen question's answer is outlined."></canvas>
+        <div class="legend" style="margin-top:6px">
+          <span><i style="background:color-mix(in srgb, var(--accent) 45%, var(--card))"></i>one chunk</span>
+          <span><i style="background:linear-gradient(var(--accent) 50%, #e0883a 50%)"></i>overlap (in two chunks)</span>
+          <span><i style="background:var(--ink)"></i>answers</span>
+          <span><i style="background:repeating-linear-gradient(45deg,#8a5cf6 0 3px,transparent 3px 6px)"></i>past Robo's reading window</span>
+        </div>
+        <p class="cap">Each little block is one word, read left to right, row by row. Tap a block to read its chunk.</p>
+        <div class="pick" id="pick" aria-live="polite"></div>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="scissors"></i> How to chop</h3>
+          <div class="field">
+            <label for="size">Chunk size <span class="val" data-for="size">20 words</span></label>
+            <input type="range" id="size" min="5" max="300" step="5" value="20">
+            <span class="hint">How many words go into each piece.</span>
+          </div>
+          <div class="field">
+            <label for="ov">Overlap <span class="val" data-for="ov">0%</span></label>
+            <input type="range" id="ov" min="0" max="50" step="5" value="0">
+            <span class="hint">Each piece repeats the end of the one before, so an answer on the edge is whole in at least one.</span>
+          </div>
+          <div class="two">
+            <div class="stat"><div class="k">Right @1</div><div class="v" id="r1">-</div></div>
+            <div class="stat"><div class="k">Right @3</div><div class="v" id="r3">-</div></div>
+            <div class="stat"><div class="k">Split</div><div class="v" id="nsplit">-</div></div>
+          </div>
+          <p class="cap" style="margin:0">"Right @1": the best chunk holds the whole answer. "Right @3": one of the top 3 does. Robo reads only the first <b><span id="win">80</span> words</b> of a chunk.</p>
+        </div>
+        <div class="card">
+          <h3><i data-icon="chat"></i> 12 questions</h3>
+          <div class="qlist" id="qlist" role="listbox" aria-label="Questions about the handbook"></div>
+          <div class="legend"><span><i style="background:var(--good)"></i>hit</span><span><i style="background:var(--warn)"></i>split</span><span><i style="background:#8a5cf6"></i>buried</span><span><i style="background:var(--bad)"></i>miss</span></div>
+        </div>
+        <div class="card">
+          <h3><i data-icon="trend"></i> Try every size</h3>
+          <canvas id="chart" class="cv" role="img" aria-label="Chart of how many questions are answered right against chunk size"></canvas>
+          <div class="legend"><span><i style="background:var(--accent)"></i>right @1</span><span><i style="background:var(--muted)"></i>right @3</span><span>faint = earlier sweeps</span></div>
+          <div class="btn-row"><button class="btn primary small" id="sweep"><i data-icon="play"></i> Sweep all sizes</button></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-split"><span class="tick"></span><span>Cut in half: pick a question whose answer is <b>split</b> and read the chunk Robo got.</span></div>
+      <div class="chal" id="c-fix"><span class="tick"></span><span>Glue it back: keep the size the same and raise the overlap until a split answer becomes a hit.</span></div>
+      <div class="chal" id="c-big"><span class="tick"></span><span>Too big: make the chunks so big that an answer gets <b>buried</b> past Robo's reading window.</span></div>
+      <div class="chal" id="c-best"><span class="tick"></span><span>Sweet spot: get "Right @1" to 70% or more.</span></div>
+      <div class="chal" id="c-sweep"><span class="tick"></span><span>Draw the curve: sweep all sizes, then sweep again with a different overlap and compare.</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>Robo can't search a whole book in one go, so the book was <b>chopped into chunks</b>, and each question fetched the best-matching chunk.</li>
+      <li><b>Too small</b>: the answer gets cut in half. The chunk Robo finds has only part of it.</li>
+      <li><b>Too big</b>: the answer is mixed in with lots of other stuff, so the match gets weaker, and Robo stops reading before he reaches it.</li>
+      <li><b>Overlap</b> repeats a few words between neighbours, so an answer that sits on an edge is whole in at least one chunk.</li>
+      <li>The best size sits in the middle. Real apps test this on their own questions, just like the sweep.</li>
+    </ul></div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="scissors"></i></div><h3>Chop</h3><p>Walk through the book and cut a piece every "size" words. With overlap, each new piece starts a little before the last one ended.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="layers"></i></div><h3>Fingerprint</h3><p>Turn each chunk into a list of 512 numbers. Every word adds its own fixed pattern; rare words count more.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="chat"></i></div><h3>Ask</h3><p>The question gets a fingerprint the same way.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="ruler"></i></div><h3>Match</h3><p>Compare the question's fingerprint with every chunk's. The closest chunks win.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="check"></i></div><h3>Check</h3><p>We know where each answer is in the book, so we can check whether the winning chunk holds all of it.</p></div>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p><span class="term">Chunking</span> is the first design decision in any RAG pipeline. Documents are split into passages, each passage is embedded once into a vector index, and at query time the top-k passages by similarity go into the language model's prompt. This page runs that loop on a 1,200-word handbook with 12 questions whose answer spans are known, so retrieval quality can be measured exactly.</p>
+        <ul>
+          <li><b>Chunker:</b> fixed-size sliding window over whitespace words, stride = size − overlap. Real systems usually count tokens and prefer to cut at sentence or paragraph boundaries (recursive splitters), which reduces splits without changing the trade-off.</li>
+          <li><b>Embedding:</b> a deterministic <span class="term">hashed bag-of-words</span> vector (the hashing trick): each content word gets a fixed pseudo-random ±1 vector in 512 dimensions, weighted by IDF (computed over the book's sentences), summed and L2-normalised. Similarity is the cosine <code>q·c</code>. It is lexical, not semantic, but it dilutes exactly like a dense embedding does: the more unrelated words a chunk contains, the smaller the share of its vector that matches the question.</li>
+          <li><b>Reading window:</b> only the first 80 words of a chunk are embedded and counted, standing in for an encoder's maximum input length (all-MiniLM-L6-v2 truncates at 256 word pieces; many models at 512) and the limited room in the prompt. Text past the limit is invisible to search, which is a real and common chunking bug.</li>
+          <li><b>Metrics:</b> <span class="term">recall@k</span> = share of questions where a top-k chunk contains the entire answer span within its read window. "Split" means the top-1 chunk overlaps the span only partly; "buried" means it contains the span past the window.</li>
+          <li><b>What to expect:</b> recall rises steeply once chunks exceed the answer length (10 to 24 words here), peaks around 40 to 100 words, then falls as chunks get diluted and truncated. Overlap of 10 to 25% is a common default; it costs index size (more, partly duplicated chunks). With only 12 questions, the curve is bumpy: each question is worth 8 points.</li>
+          <li>Further options: parent-document retrieval (search small chunks, return their bigger parent), sentence-window retrieval, and semantic chunking (cut where embeddings of adjacent sentences diverge).</li>
+        </ul>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/live-rag-core.js"></script>
+  <script src="js/rag-chunk-core.js"></script>
+  <script src="js/rag-chunk.js"></script>
+</body>
+</html>

@@ -243,6 +243,16 @@
     .brain-ctl .val { font-family: var(--font-head); font-size: 1.15rem; color: var(--accent); }
     .brain-ctl input[type="range"] { width: 100%; margin: 6px 0 2px; }
     .brain-ctl .ends { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 800; color: var(--muted); }
+    .brain-title { display: flex; flex-direction: column; margin-bottom: 8px; }
+    .brain-title b { font-family: var(--font-head); font-size: 1.05rem; }
+    .brain-title span { color: var(--muted); font-weight: 700; font-size: .85rem; }
+    .switch-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .switch-row .lbl { font-weight: 800; font-size: .85rem; color: var(--ink-2); }
+    .sws { display: inline-flex; gap: 6px; }
+    .sw { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--ink); background: var(--card); color: var(--ink); font: 700 1rem var(--font-head); cursor: pointer; transition: transform .12s, background .12s; }
+    .sw[aria-pressed="true"] { background: var(--accent); color: #fff; transform: translateY(-2px); }
+    .sw:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .switch-row .btn { margin-left: auto; }
     .brain-mood { margin-top: 2px; font-weight: 800; font-size: 0.85rem; color: var(--ink-2); min-height: 1.2em; }
     .road-car { position: absolute; top: 0; left: 50%; z-index: 2; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,0,0,.25)); will-change: transform; }
     .road-car svg { display: block; }
@@ -254,7 +264,11 @@
     .road { list-style: none; margin: 28px 0 8px; padding: 0; position: relative; }
     .road::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 14px; transform: translateX(-50%); border-radius: 8px;
       background: repeating-linear-gradient(to bottom, var(--card) 0 14px, transparent 14px 28px) center / 4px 100% no-repeat, color-mix(in srgb, var(--ink) 14%, var(--bg-2)); }
-    .stop { display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; margin: 0 0 26px; position: relative; }
+    .stop { display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; margin: 0 0 14px; position: relative; }
+    @media (min-width: 761px) { .stop + .stop { margin-top: -46px; } }
+    .stage-label { position: relative; z-index: 1; text-align: center; margin: 26px 0 18px; }
+    .stage-label span { display: inline-block; background: var(--ink); color: var(--bg); font-family: var(--font-head); font-weight: 700; font-size: 1rem; padding: 8px 18px; border-radius: 999px; }
+    @media (max-width: 760px) { .stage-label { text-align: left; } }
     .stop .pin { grid-column: 2; grid-row: 1; justify-self: center; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; z-index: 1;
       background: var(--c); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 1.25rem; border: 5px solid var(--card); box-shadow: 0 0 0 3px var(--c), var(--shadow); }
     .stop .pin svg { width: 26px; height: 26px; }
@@ -270,7 +284,7 @@
     .stop-head .t-emoji { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, var(--card)); color: var(--c); }
     .stop-head h3 { margin: 0; font-size: 1.1rem; line-height: 1.15; }
     .stop-tag { display: inline-block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
-    .stop-card p { margin: 8px 0 8px; font-weight: 600; font-size: .92rem; color: var(--ink-2); }
+    .stop-card p { margin: 6px 0 4px; font-weight: 600; font-size: .9rem; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .chips-l { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
     .chips-l span { font-size: .78rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, var(--card)); color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .chips-l span.more { background: var(--c); color: #fff; }
@@ -310,8 +324,10 @@
         </div>
       </div>
       <div class="hero-art">
-        <canvas id="hero-net" aria-label="A small neural network with sparks of thought moving through it"></canvas>
+        <canvas id="hero-net" role="img"></canvas>
         <div class="brain-ctl">
+          <div class="brain-title"><b>A secret light machine</b><span>Can a brain copy it just by watching?</span></div>
+          <div class="switch-row"><span class="lbl">Try the switches</span><span id="switches" class="sws" role="group" aria-label="Switches A to D"></span><button type="button" class="btn small ghost" id="brain-again">New brain</button></div>
           <label for="brain">Thinking neurons <span class="val"><span id="brain-n">6</span> per layer</span></label>
           <input type="range" id="brain" min="2" max="10" step="1" value="6" aria-describedby="brain-mood">
           <div class="ends"><span>Sleepy brain</span><span>Brain storm</span></div>
@@ -320,25 +336,27 @@
       </div>
     </section>
 
-    <h2 class="section-title" style="margin-top:64px"><i data-icon="repeat"></i> All machine learning is one loop</h2>
-    <div class="loop-strip">
-      <div class="ls"><i data-icon="eye" style="color:var(--sup)"></i>Look<small>at lots of examples</small></div>
-      <div class="ls"><i data-icon="question" style="color:var(--nn)"></i>Guess<small>what the answer is</small></div>
-      <div class="ls"><i data-icon="ruler" style="color:var(--rl)"></i>Check<small>how wrong the guess was</small></div>
-      <div class="ls"><i data-icon="wrench" style="color:var(--vision)"></i>Tweak<small>a tiny bit, then repeat</small></div>
-    </div>
-
-    <section class="plans-banner card" aria-labelledby="plans-banner-title">
-      <div class="t-emoji"><i data-icon="flag"></i></div>
-      <div>
-        <h2 id="plans-banner-title">Not sure where to start? Follow a learning plan</h2>
-        <p>Short paths like "Your first hour of ML" or "How ChatGPT works", plus ready-to-teach plans for classes and clubs.</p>
+    <section class="start-box card" aria-labelledby="start-title">
+      <h2 id="start-title">Start your way</h2>
+      <div class="start-grid">
+        <div>
+          <p class="start-lbl">1. How deep should lessons go?</p>
+          <div class="level-pick" role="group" aria-label="Choose your level">
+            <button type="button" data-level-set="beginner" aria-pressed="false"><i data-icon="sparkles"></i><b>Beginner</b><small>Games and stories. No maths.</small></button>
+            <button type="button" data-level-set="intermediate" aria-pressed="false"><i data-icon="book"></i><b>Intermediate</b><small>Real names and one formula.</small></button>
+            <button type="button" data-level-set="advanced" aria-pressed="false"><i data-icon="flask"></i><b>Advanced</b><small>Maths, code and papers.</small></button>
+          </div>
+        </div>
+        <div>
+          <p class="start-lbl">2. Want a guided path?</p>
+          <a class="btn primary" href="plans.html"><i data-icon="footprints"></i> Find a plan for me</a>
+          <p class="muted start-note">Tracks for students, professionals, parents and teachers. Or just scroll down and play.</p>
+        </div>
       </div>
-      <a class="btn primary" href="plans.html" style="--b: var(--intro)"><i data-icon="footprints"></i> See learning plans</a>
     </section>
 
     <h2 class="section-title" id="course"><i data-icon="map"></i> The course, step by step</h2>
-    <p class="muted" style="margin-top:-6px">Go in order, or jump to whatever looks fun. Each chapter starts with a short explainer, then hands-on lessons.</p>
+    <p class="muted" style="margin-top:-6px">Go in order, or jump to whatever looks fun.</p>
     <div id="overall-prog"></div>
     <div class="course-search" role="search">
       <i data-icon="search"></i>
@@ -355,24 +373,26 @@
   <script>
     // Topic tiles
     const host = document.getElementById("topic-tiles");
+    // Stage labels along the road, so many chapters read as a few easy steps.
+    const STAGES = { intro: "Stage 1 · The basics", vision: "Stage 2 · Seeing, talking, creating", ai: "Stage 3 · AI, data and agents", ensemble: "Stage 4 · Deeper toolbox", rag: "Stage 5 · Build and ship", live: "Stage 6 · Labs: play with real AI" };
     host.innerHTML = CATALOG.map((t, ti) => {
       const c = ML.progress.count(t), all = c.total > 0 && c.done === c.total;
       const shown = t.demos.slice(0, 3), more = t.demos.length - shown.length;
-      return `<li class="stop ${ti % 2 ? "r" : "l"} ${ti === 0 ? "start" : ""}" style="--c:${t.color}">
+      const stage = STAGES[t.id] ? `<li class="stage-label"><span>${STAGES[t.id]}</span></li>` : "";
+      return stage + `<li class="stop ${ti % 2 ? "r" : "l"} ${ti === 0 ? "start" : ""}" style="--c:${t.color}">
         <span class="pin ${all ? "done" : ""}" aria-hidden="true">${all ? ML.icon("check") : ti === 0 ? ML.icon("flag") : ti}</span>
         <a class="stop-card" href="topic.html?t=${t.id}">
           <div class="stop-head"><div class="t-emoji">${ML.icon(t.icon)}</div><div><span class="stop-tag">${ti === 0 ? "Start here" : "Chapter " + ti}</span><h3>${t.name}</h3></div></div>
           <p>${t.tagline}</p>
-          ${ML.progress.bar("Progress in " + t.name, c.done, c.total)}
-          <div class="chips-l">${shown.map((d) => `<span>${d.name}${ML.progress.isDone(d.id) ? ' <span class="sr-only">(done)</span><i aria-hidden="true" style="font-style:normal;color:var(--good)">\u2713</i>' : ""}</span>`).join("")}${more > 0 ? `<span class="more">+${more} more</span>` : ""}</div>
-          <div class="go">${t.demos.length} lesson${t.demos.length > 1 ? "s" : ""} <span>${ML.icon("arrow-right")}</span></div>
+          <div class="go">${c.done ? `${c.done} of ${c.total} done` : `${t.demos.length} lesson${t.demos.length > 1 ? "s" : ""}`} <span>${ML.icon("arrow-right")}</span></div>
         </a></li>`;
     }).join("");
 
     // Overall progress + reset
     {
       const c = ML.progress.count();
-      document.getElementById("overall-prog").innerHTML = ML.progress.bar("Course progress", c.done, c.total).replace('class="prog"', 'class="prog big"').replace("done</span>", "lessons done</span>") + (c.done ? `<p style="margin:0">${ML.progress.resetLink()}</p>` : "");
+      document.getElementById("overall-prog").innerHTML = ML.progress.bar("Course progress", c.done, c.total).replace('class="prog"', 'class="prog big"').replace("done</span>", "lessons done</span>") +
+        `<div class="prog-meta">${ML.progress.streakChip()}${c.total && c.done === c.total ? `<a class="btn primary small" href="certificate.html?claim=a:all">${ML.icon("trophy")} Get your course certificate</a>` : `<a class="meta-link" href="certificate.html">${ML.icon("trophy")} My certificates</a>`}${c.done ? ML.progress.resetLink() : ""}</div>`;
     }
     // Search every lesson (name, description, chapter name)
     {
@@ -398,125 +418,164 @@
       });
     }
 
-    // Hero art: a little neural network. The slider sets how many neurons sit in each hidden layer,
-    // and the sparks of "thought" get busier (more, faster, glowing) as the brain gets bigger.
-    const brain = (function heroNet() {
+    // Hero art: a secret light machine, and a tiny brain that teaches itself to copy it, live.
+    // 4 switches (A-D) -> 3 lamps. The machine: lamp 1 = A xor B, lamp 2 = C xor D, lamp 3 = (A and B) xor (C and D).
+    // The brain is a real 4 -> h -> h -> 3 network (tanh, sigmoid, Adam) training on all 16 switch settings.
+    // Bigger brains really do copy the machine better: the slider is the model size.
+    (function heroBrain() {
       const cv = document.getElementById("hero-net");
       const W = 560, H = 340;
       const { ctx } = ML.setupCanvas(cv, W, H);
+      const slider = document.getElementById("brain"), outN = document.getElementById("brain-n"), mood = document.getElementById("brain-mood");
+      const swRow = document.getElementById("switches"), again = document.getElementById("brain-again");
+      const COMBOS = Array.from({ length: 16 }, (_, i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1, (i >> 3) & 1]);
+      const machine = ([a, b, c, d]) => [a ^ b, c ^ d, (a & b) ^ (c & d)];
+      const TARGETS = COMBOS.map(machine);
+      const BUDGET = 420;                       // training epochs the brain is allowed
+      const sizeWord = (n) => n <= 3 ? "Sleepy" : n <= 6 ? "Cosy" : n <= 8 ? "Busy" : "Giant";
       const colors = ["--nn", "--sup", "--unsup", "--rl", "--diff", "--vision", "--lang"];
-      const state = { hidden: 6, nodes: [], sparks: [], hover: null };
-      function build(hidden) {
-        state.hidden = hidden;
-        const layers = [4, hidden, hidden, 3];
-        state.nodes = layers.map((n, li) =>
-          Array.from({ length: n }, (_, i) => ({ li, x: 70 + li * ((W - 140) / (layers.length - 1)), y: 40 + ((i + 1) * (H - 80)) / (n + 1), a: 1, r: Math.max(6, Math.min(14, (H - 80) / (n + 1) / 2 - 2)) })));
-        state.sparks = []; state.hover = null;
-      }
-      build(6);
-      // Hover a neuron: only the connections and sparks that pass through it stay lit.
-      const hit = (e) => {
-        const p = ML.canvasPoint(cv, e, W, H);
-        let best = null, bd = Infinity;
-        for (const layer of state.nodes) for (const nd of layer) {
-          const d = Math.hypot(nd.x - p.x, nd.y - p.y);
-          if (d <= nd.r + 4 && d < bd) { best = nd; bd = d; }
+
+      // ---- the brain ----
+      function makeNet(h, seed) {
+        const r = ML.seeded(seed), sz = [4, h, h, 3], net = { sz, W: [], B: [], mW: [], vW: [], mB: [], vB: [], t: 0 };
+        for (let l = 0; l < 3; l++) {
+          net.W.push(Array.from({ length: sz[l + 1] }, () => Array.from({ length: sz[l] }, () => (r() * 2 - 1) * Math.sqrt(2 / sz[l]))));
+          net.B.push(new Array(sz[l + 1]).fill(0));
+          net.mW.push(net.W[l].map((row) => row.map(() => 0))); net.vW.push(net.W[l].map((row) => row.map(() => 0)));
+          net.mB.push(new Array(sz[l + 1]).fill(0)); net.vB.push(new Array(sz[l + 1]).fill(0));
         }
-        return best;
-      };
-      cv.addEventListener("pointermove", (e) => { state.hover = hit(e); cv.style.cursor = state.hover ? "pointer" : ""; });
-      cv.addEventListener("pointerleave", () => { state.hover = null; cv.style.cursor = ""; });
-      cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") state.hover = hit(e); });
-      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-      function spawn() {
-        const a = pick(state.nodes[0]);
-        state.sparks.push({ li: 0, from: a, to: pick(state.nodes[1]), t: 0, c: pick(colors) });
-        a.a = 1;
+        return net;
       }
-      let last = 0;
+      function forward(net, x) {
+        const a = [x];
+        for (let l = 0; l < 3; l++) {
+          const p = a[l];
+          a.push(net.W[l].map((row, j) => { let s = net.B[l][j]; for (let i = 0; i < row.length; i++) s += row[i] * p[i]; return l < 2 ? Math.tanh(s) : 1 / (1 + Math.exp(-s)); }));
+        }
+        return a;
+      }
+      function epoch(net) {
+        const gW = net.W.map((w) => w.map((r) => r.map(() => 0))), gB = net.B.map((b) => b.map(() => 0));
+        for (let k = 0; k < 16; k++) {
+          const a = forward(net, COMBOS[k]);
+          let d = a[3].map((o, j) => o - TARGETS[k][j]);
+          for (let l = 2; l >= 0; l--) {
+            const nd = new Array(net.sz[l]).fill(0);
+            for (let j = 0; j < net.sz[l + 1]; j++) { gB[l][j] += d[j]; for (let i = 0; i < net.sz[l]; i++) { gW[l][j][i] += d[j] * a[l][i]; nd[i] += d[j] * net.W[l][j][i]; } }
+            if (l > 0) d = nd.map((v, i) => v * (1 - a[l][i] * a[l][i]));
+          }
+        }
+        net.t++;
+        const lr = 0.05, b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, net.t), c2 = 1 - Math.pow(b2, net.t);
+        for (let l = 0; l < 3; l++) for (let j = 0; j < net.W[l].length; j++) {
+          for (let i = 0; i < net.W[l][j].length; i++) {
+            const g = gW[l][j][i] / 16;
+            net.mW[l][j][i] = b1 * net.mW[l][j][i] + (1 - b1) * g; net.vW[l][j][i] = b2 * net.vW[l][j][i] + (1 - b2) * g * g;
+            net.W[l][j][i] -= lr * (net.mW[l][j][i] / c1) / (Math.sqrt(net.vW[l][j][i] / c2) + 1e-8);
+          }
+          const g = gB[l][j] / 16;
+          net.mB[l][j] = b1 * net.mB[l][j] + (1 - b1) * g; net.vB[l][j] = b2 * net.vB[l][j] + (1 - b2) * g * g;
+          net.B[l][j] -= lr * (net.mB[l][j] / c1) / (Math.sqrt(net.vB[l][j] / c2) + 1e-8);
+        }
+      }
+      const score = (net) => COMBOS.reduce((n, x, k) => n + (forward(net, x)[3].every((p, j) => (p > 0.5) === !!TARGETS[k][j]) ? 1 : 0), 0);
+
+      // ---- state ----
+      const st = { h: +slider.value, seed: 7, net: null, nodes: [], sparks: [], input: [1, 0, 1, 1], act: null, score: 0, done: false, cheered: false, touched: false, autoAt: 0, lastCheck: 0 };
+      function layout() {
+        const layers = st.net.sz;
+        st.nodes = layers.map((n, li) => Array.from({ length: n }, (_, i) => ({ li, i, x: 70 + li * ((W - 150) / 3), y: 52 + ((i + 1) * (H - 92)) / (n + 1), r: li === 0 || li === 3 ? 17 : Math.max(6, Math.min(13, (H - 92) / (n + 1) / 2 - 2)) })));
+      }
+      function restart(newSeed) {
+        if (newSeed) st.seed = (st.seed * 7919 + 13) % 100003;
+        st.net = makeNet(st.h, st.seed); st.done = false; st.cheered = false; st.sparks = [];
+        layout(); st.act = forward(st.net, st.input); st.score = score(st.net);
+        outN.textContent = st.h; setMood();
+      }
+      function setMood() {
+        if (!st.done) mood.textContent = `Learning… it copies the machine on ${st.score} of 16 switch settings`;
+        else if (st.score === 16) mood.textContent = `${sizeWord(st.h)} brain got it! 16 of 16. Flip a switch to test it.`;
+        else mood.textContent = `${sizeWord(st.h)} brain stopped at ${st.score} of 16. Too small for this machine? Add neurons!`;
+      }
+      function setInput(i, v) {
+        st.input[i] = v;
+        swRow.querySelectorAll("button")[i].setAttribute("aria-pressed", v ? "true" : "false");
+        st.act = forward(st.net, st.input);
+      }
+      swRow.innerHTML = "ABCD".split("").map((L, i) => `<button type="button" class="sw" aria-pressed="${st.input[i] ? "true" : "false"}" aria-label="Switch ${L}">${L}</button>`).join("");
+      swRow.addEventListener("click", (e) => { const b = e.target.closest(".sw"); if (!b) return; st.touched = true; const i = [...swRow.children].indexOf(b); setInput(i, st.input[i] ? 0 : 1); });
+      const hit = (e) => { const p = ML.canvasPoint(cv, e, W, H); return st.nodes[0].findIndex((n) => Math.hypot(n.x - p.x, n.y - p.y) <= n.r + 6); };
+      cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e) >= 0 ? "pointer" : ""; });
+      cv.addEventListener("pointerleave", () => { cv.style.cursor = ""; });
+      cv.addEventListener("pointerdown", (e) => { const i = hit(e); if (i >= 0) { st.touched = true; setInput(i, st.input[i] ? 0 : 1); } });
+      slider.addEventListener("input", () => { st.h = +slider.value; restart(false); });
+      again.addEventListener("click", () => restart(true));
+      cv.setAttribute("aria-label", "A small neural network learning to copy a secret light machine. Click the switches A to D on the left to test it.");
+
+      // ---- sparks: thoughts flow from the switches that are on ----
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      let lastSpawn = 0;
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       function frame(ts) {
-        const n = state.hidden;
-        const interval = 520 - n * 42, speed = 0.012 + n * 0.003;
-        const hv = state.hover;
-        if (ts - last > interval) {
-          if (hv) {
-            // send thoughts through the hovered neuron: one arriving, one leaving
-            const L = state.nodes, c = pick(colors);
-            if (hv.li > 0) state.sparks.push({ li: hv.li - 1, from: pick(L[hv.li - 1]), to: hv, t: 0, c, only: true });
-            if (hv.li < L.length - 1) state.sparks.push({ li: hv.li, from: hv, to: pick(L[hv.li + 1]), t: 0, c, only: true });
-            hv.a = 1;
-          } else { spawn(); if (n >= 8) spawn(); }
-          last = ts;
+        // learn a few epochs per frame until the budget is used
+        if (!st.done) {
+          for (let k = 0; k < 3 && st.net.t < BUDGET; k++) epoch(st.net);
+          if (ts - st.lastCheck > 120 || st.net.t >= BUDGET) { st.score = score(st.net); st.lastCheck = ts; st.act = forward(st.net, st.input); setMood(); }
+          if (st.net.t >= BUDGET || st.score === 16) { st.done = true; st.score = score(st.net); setMood(); if (st.score === 16 && st.touched && !st.cheered) { st.cheered = true; ML.confetti(35); } }
+        } else st.act = forward(st.net, st.input);
+        // gentle autoplay until the visitor touches a switch
+        if (!st.touched && !reduce && ts - st.autoAt > 1900) { st.autoAt = ts; const k = Math.floor(Math.random() * 16); COMBOS[k].forEach((v, i) => setInput(i, v)); }
+        const n = st.h, nodes = st.nodes, speed = 0.016 + n * 0.002;
+        if (ts - lastSpawn > 360 - n * 18) {
+          lastSpawn = ts;
+          const on = nodes[0].filter((_, i) => st.input[i]);
+          if (on.length) { const a = pick(on); st.sparks.push({ li: 0, from: a, to: pick(nodes[1]), t: 0, c: pick(colors) }); }
         }
         ctx.clearRect(0, 0, W, H);
-        const nodes = state.nodes, sparks = state.sparks;
-        ctx.lineWidth = n > 7 ? 1.5 : 2;
-        const busy = Math.min(1, sparks.length / 14);
-        ctx.strokeStyle = ML.cssVar("--line");
-        ctx.globalAlpha = hv ? 0.35 : 1;
-        for (let l = 0; l < nodes.length - 1; l++)
-          for (const a of nodes[l]) for (const b of nodes[l + 1]) {
-            if (hv && (a === hv || b === hv)) continue;
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-          }
+        // wires: colour = sign of the learned weight, thickness = how strong it is
+        const pos = "#2f9bff", neg = "#ef5b5b";
+        for (let l = 0; l < 3; l++) for (let j = 0; j < nodes[l + 1].length; j++) for (let i = 0; i < nodes[l].length; i++) {
+          const w = st.net.W[l][j][i], m = Math.min(1, Math.abs(w) / 2.2), a = nodes[l][i], b = nodes[l + 1][j];
+          ctx.strokeStyle = w >= 0 ? pos : neg; ctx.globalAlpha = 0.08 + m * 0.62; ctx.lineWidth = 0.6 + m * 2.4;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
         ctx.globalAlpha = 1;
-        if (hv) {
-          ctx.strokeStyle = ML.cssVar("--accent"); ctx.lineWidth = 2.5;
-          for (const l of [hv.li - 1, hv.li]) {
-            if (l < 0 || l >= nodes.length - 1) continue;
-            for (const a of nodes[l]) for (const b of nodes[l + 1]) {
-              if (a !== hv && b !== hv) continue;
-              ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-            }
+        for (let i = st.sparks.length - 1; i >= 0; i--) {
+          const sp = st.sparks[i]; sp.t += speed;
+          if (sp.t >= 1) {
+            if (sp.li + 2 < nodes.length) st.sparks.push({ li: sp.li + 1, from: sp.to, to: pick(nodes[sp.li + 2]), t: 0, c: sp.c });
+            st.sparks.splice(i, 1); continue;
           }
-          ctx.lineWidth = n > 7 ? 1.5 : 2;
+          const x = ML.lerp(sp.from.x, sp.to.x, sp.t), y = ML.lerp(sp.from.y, sp.to.y, sp.t);
+          ctx.fillStyle = ML.cssVar(sp.c); ctx.shadowColor = ML.cssVar(sp.c); ctx.shadowBlur = 10;
+          ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
         }
-        for (let i = sparks.length - 1; i >= 0; i--) {
-          const s = sparks[i];
-          s.t += speed;
-          if (s.t >= 1) {
-            s.to.a = 1;
-            if (s.li + 2 < nodes.length && (!hv || !s.only)) {
-              const nxt = nodes[s.li + 2];
-              sparks.push({ li: s.li + 1, from: s.to, to: pick(nxt), t: 0, c: s.c });
-            }
-            sparks.splice(i, 1);
-            continue;
-          }
-          const x = ML.lerp(s.from.x, s.to.x, s.t), y = ML.lerp(s.from.y, s.to.y, s.t);
-          ctx.fillStyle = ML.cssVar(s.c);
-          ctx.globalAlpha = hv && !(s.from === hv || s.to === hv) ? 0.12 : 1;
-          if (n >= 9) { ctx.shadowColor = ML.cssVar(s.c); ctx.shadowBlur = 14; }
-          ctx.beginPath(); ctx.arc(x, y, n >= 9 ? 6 : 5, 0, Math.PI * 2); ctx.fill();
-          ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-        }
-        nodes.forEach((layer, li) => {
-          layer.forEach((nd) => {
-            const r = nd.r, inner = r * 0.64, dim = hv && nd !== hv && !(nd.li === hv.li - 1 || nd.li === hv.li + 1);
-            nd.a *= n <= 3 ? 0.9 : 0.94;
-            ctx.globalAlpha = dim ? 0.35 : 1;
-            ctx.fillStyle = ML.cssVar("--card");
-            ctx.strokeStyle = nd === hv ? ML.cssVar("--accent") : ML.cssVar("--ink");
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(nd.x, nd.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = ML.cssVar(colors[li * 2 % colors.length]);
-            ctx.globalAlpha = (dim ? 0.35 : 1) * ((n <= 3 ? 0.15 : 0.25) + nd.a * 0.75 * (0.6 + 0.4 * busy));
-            ctx.beginPath(); ctx.arc(nd.x, nd.y, inner, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = 1;
-          });
+        // neurons
+        const ink = ML.cssVar("--ink"), card = ML.cssVar("--card");
+        nodes.forEach((layer, li) => layer.forEach((nd) => {
+          const av = st.act[li][nd.i], level = li === 0 ? av : li === 3 ? av : Math.abs(av);
+          ctx.fillStyle = card; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = li === 3 ? "#f5b301" : li === 0 ? ML.cssVar("--accent") : ML.cssVar(colors[li * 2 % colors.length]);
+          ctx.globalAlpha = 0.12 + 0.88 * level;
+          ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+          if (li === 0) { ctx.fillStyle = av ? "#fff" : ink; ctx.font = "700 15px Fredoka, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("ABCD"[nd.i], nd.x, nd.y + 1); }
+        }));
+        // lamps: the brain's guess (on the neuron) next to the machine's real answer
+        const truth = machine(st.input);
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = ML.cssVar("--muted"); ctx.font = "800 12px Nunito, sans-serif";
+        ctx.fillText("Brain", nodes[3][0].x, 30); ctx.fillText("Real", nodes[3][0].x + 38, 30);
+        ctx.fillText("Switches", nodes[0][0].x, 30);
+        nodes[3].forEach((nd, j) => {
+          const right = (st.act[3][j] > 0.5) === !!truth[j], lx = nd.x + 38;
+          ctx.strokeStyle = right ? "#22a861" : "#ef4444"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r + 5, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = truth[j] ? "#f5b301" : "transparent"; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(lx, nd.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         });
         requestAnimationFrame(frame);
       }
+      restart(false);
       requestAnimationFrame(frame);
-      return { set: build };
-    })();
-
-    // Neuron slider mood label
-    (function () {
-      const slider = document.getElementById("brain"), out = document.getElementById("brain-n"), mood = document.getElementById("brain-mood");
-      const label = (n) => n <= 3 ? "Sleepy" : n <= 6 ? "Cosy" : n <= 8 ? "Busy" : "Brain storm";
-      slider.addEventListener("input", () => { const n = +slider.value; out.textContent = n; brain.set(n); mood.textContent = label(n); });
-      mood.textContent = label(+slider.value);
     })();
 
     // Little car that drives along the road as you scroll, passing every stop.
@@ -533,9 +592,11 @@
         if (!pins.length) return 0;
         const rt = road.getBoundingClientRect().top;
         const mid = (p) => { const r = p.getBoundingClientRect(); return r.top + r.height / 2 - rt; };
-        const first = mid(pins[0]), last = mid(pins[pins.length - 1]);
-        const ty = Math.min(last, Math.max(first, innerHeight * 0.5 - rt));
-        return ty;
+        // Lock onto a number: park on the pin closest to the middle of the screen.
+        const focus = innerHeight * 0.5 - rt;
+        let best = mid(pins[0]);
+        for (const p of pins) { const m = mid(p); if (Math.abs(m - focus) < Math.abs(best - focus)) best = m; }
+        return best;
       }
       function tick() {
         const t = target();

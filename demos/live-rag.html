@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask My Notes · Explore ML</title>
+  <meta name="description" content="Search a pile of fun-fact notes by meaning, not just matching words. A real sentence-embedding model runs in your browser: the R in RAG, made visible.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <style>
+    .q-row { display: flex; gap: 8px; align-items: center; }
+    .q-row input { flex: 1; min-width: 0; font-size: 1.1rem; padding: 12px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; }
+    .q-row input:focus { outline: none; border-color: var(--accent); }
+    .tries { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+    .tries button { border: 2px solid var(--line); background: var(--bg-2); color: var(--ink-2); border-radius: 999px; padding: 4px 11px; font-weight: 800; font-size: .82rem; cursor: pointer; }
+    .tries button:hover { border-color: var(--accent); color: var(--accent); }
+    .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .lists { grid-template-columns: 1fr; } }
+    .lists h4 { margin: 0 0 6px; display: flex; gap: 6px; align-items: center; font-size: .95rem; }
+    .lists .sub { font-size: .78rem; color: var(--muted); font-weight: 700; margin: -4px 0 8px; }
+    .hits { display: grid; gap: 6px; min-height: 120px; align-content: start; }
+    .hit { border: 2px solid var(--line); border-radius: 12px; padding: 7px 9px; background: var(--card); display: grid; gap: 4px; font-size: .86rem; font-weight: 600; color: var(--ink-2); }
+    .hit .top { display: flex; gap: 8px; align-items: center; }
+    .hit .n { font-family: var(--font-head); background: var(--accent); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; flex: none; font-size: .8rem; }
+    .hit .bt { flex: 1; height: 10px; border-radius: 999px; background: var(--bg-2); border: 2px solid var(--line); overflow: hidden; }
+    .hit .bf { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .35s cubic-bezier(.2,.8,.3,1); }
+    .hit .sc { font-family: var(--font-mono); font-size: .76rem; color: var(--ink-2); min-width: 40px; text-align: right; }
+    .hit mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
+    .hit.mine { border-style: dashed; border-color: var(--accent); }
+    .hit .tag { font-size: .7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .hit.zero .tag { color: var(--good); }
+    .kw .hit .n { background: var(--muted); }
+    .kw .hit .bf { background: var(--muted); }
+    .empty { color: var(--muted); font-weight: 700; font-size: .88rem; margin: 6px 0; }
+    #map { width: 100%; margin-top: 12px; background: var(--canvas-bg); border-radius: 14px; border: 2px solid var(--line); cursor: pointer; }
+    .map-cap { margin: 6px 2px 0; font-size: .84rem; font-weight: 700; color: var(--muted); min-height: 2.4em; }
+    .answer { font-weight: 700; font-size: .98rem; line-height: 1.5; margin: 0; }
+    .answer sup, .answer .cite { color: var(--accent); font-weight: 800; }
+    .src-list { margin: 0; padding-left: 20px; font-size: .8rem; color: var(--muted); font-weight: 700; display: grid; gap: 2px; }
+    .add-row textarea { flex: 1; min-width: 0; resize: vertical; min-height: 54px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; padding: 8px 10px; }
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .chal small { display: block; color: var(--muted); font-weight: 600; }
+    pre.prompt { white-space: pre-wrap; background: var(--bg-2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: .8rem; max-height: 320px; overflow: auto; }
+    @media (prefers-reduced-motion: reduce) { .hit .bf { transition: none; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-rag">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="search"></i> Live AI Lab · Search by meaning</span>
+      <h1>Ask My <span class="em">Notes</span></h1>
+      <p class="hero-sub">Robo keeps 40 fun-fact notes. Ask a question and a real AI model finds the notes that <b>mean</b> the same thing, even if they use totally different words. This is the "R" in <b>RAG</b>: how chatbots look things up before they answer.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">Type a question! My <b>keyword search</b> works right away, but it only matches exact words. Press <b>Wake up the model</b> to give me a <b>meaning search</b> too.</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <label class="q-row" for="q">
+          <input type="search" id="q" aria-label="Your question" placeholder="Ask anything… e.g. What's the biggest beast in the sea?" maxlength="160" autocomplete="off" spellcheck="true">
+        </label>
+        <div class="tries" id="tries" aria-label="Questions to try"></div>
+        <div class="lists">
+          <div class="sem">
+            <h4><i data-icon="sparkles"></i> Meaning search</h4>
+            <p class="sub">Compares the meaning of your question with every note</p>
+            <div class="hits" id="sem" aria-live="polite"><p class="empty">Wake up the model to search by meaning.</p></div>
+          </div>
+          <div class="kw">
+            <h4><i data-icon="search"></i> Keyword search</h4>
+            <p class="sub">Only counts words that are exactly the same</p>
+            <div class="hits" id="kw"><p class="empty">Type a question to start.</p></div>
+          </div>
+        </div>
+        <canvas id="map" role="img" aria-label="Map of all notes as dots. Notes that mean similar things sit close together. A star shows where your question lands."></canvas>
+        <div class="legend" style="margin-top:6px">
+          <span><i style="background:var(--rl)"></i>animals</span><span><i style="background:var(--vision)"></i>space</span><span><i style="background:var(--diff)"></i>body</span><span><i style="background:var(--nn)"></i>machine learning</span><span><i style="background:var(--accent)"></i>your notes</span>
+        </div>
+        <p class="map-cap" id="map-cap">The meaning map: every note is a dot. Notes with similar meanings land close together. Tap a dot to read it.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The model</h3>
+          <p class="muted" style="margin:0;font-size:.9rem">A real sentence-meaning model (about <b>23 MB</b>, downloaded once, then it runs right here in your browser).</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up the model</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and ready</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="robot"></i> Robo's answer</h3>
+          <p class="answer" id="answer">Ask me something and I'll look it up in my notes!</p>
+          <ol class="src-list" id="sources"></ol>
+          <div class="field">
+            <span class="lbl">Notes to use <span class="val" id="k-val">3</span></span>
+            <div class="seg" id="kseg"><button data-k="1">1</button><button data-k="3" class="on">3</button><button data-k="5">5</button></div>
+          </div>
+          <button class="btn small ghost" id="see-prompt"><i data-icon="flask"></i> See what a real chatbot would get</button>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="pencil"></i> Add your own note</h3>
+          <form class="add-row" id="add-form">
+            <textarea id="add-text" maxlength="200" placeholder="e.g. My dog Biscuit is scared of the vacuum cleaner."></textarea>
+            <button class="btn small primary" type="submit" aria-label="Add note"><i data-icon="plus"></i></button>
+          </form>
+          <p class="muted" style="margin:0;font-size:.82rem">Then ask about it using <b>different words</b>, and see if Robo finds it. Your notes stay on your computer.</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-zero"><span class="tick"></span><span>Find a note with zero shared words.<small>Meaning search's top note must match well, but share no words with your question.</small></span></div>
+      <div class="chal" id="c-fail"><span class="tick"></span><span>Make keyword search fail but meaning search win.<small>Keyword search finds nothing at all, while meaning search finds a good match.</small></span></div>
+      <div class="chal" id="c-add"><span class="tick"></span><span>Add a note and retrieve it.<small>Write a note, then ask a question (not a copy of it) that brings it into the top 3.</small></span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>A real AI model turned every note into a list of <b>384 numbers</b>, its "meaning code".</li>
+      <li>Your question got its own meaning code. Robo compared it with every note and picked the closest ones.</li>
+      <li>Keyword search only counts matching words, so "biggest beast" never finds "largest animal". Meaning search does.</li>
+      <li>Robo's answer only uses what is in the notes, and says where each piece came from. When nothing matches, it says so.</li>
+    </ul></div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="book"></i></div><h3>Read the notes</h3><p>Before you ask anything, the model reads every note once and writes down its meaning code.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="chat"></i></div><h3>Read the question</h3><p>Each time you type, your question gets a meaning code too, in the very same code language.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="ruler"></i></div><h3>Compare</h3><p>Multiply the two codes number by number and add up. A big total means "these mean the same thing".</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="trophy"></i></div><h3>Pick the best</h3><p>The notes with the biggest totals win. On the map, they are the dots closest to your star.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="robot"></i></div><h3>Answer with sources</h3><p>A real chatbot would get these notes plus your question, and write an answer using only them.</p></div>
+    </div>
+
+    <details class="grownups" id="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is the retrieval half of <span class="term">Retrieval-Augmented Generation (RAG)</span>, running fully on-device with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js</a> and ONNX Runtime WebAssembly. Model: <code>Xenova/all-MiniLM-L6-v2</code> (ONNX port of <code>sentence-transformers/all-MiniLM-L6-v2</code>), 8-bit quantised, about 23 MB. Nothing you type leaves the browser.</p>
+        <ul>
+          <li><b>The encoder:</b> MiniLM-L6 is a 6-layer, 384-wide BERT-style Transformer distilled from a larger model, then fine-tuned with a contrastive objective on over a billion sentence pairs so that paraphrases land close together. Inputs longer than 256 word pieces are truncated.</li>
+          <li><b>Pooling:</b> the model outputs one vector per token; we take the <span class="term">mean</span> over tokens (ignoring padding) and <span class="term">L2-normalise</span>, giving one 384-d unit vector per text.</li>
+          <li><b>Similarity:</b> for unit vectors, cosine similarity is just the dot product, <code>cos(q, d) = q · d</code>. Unrelated sentences score around 0 to 0.15, close paraphrases 0.6 and up. Retrieval = top-k by cosine (here brute force over ~40 notes; real systems use an approximate nearest-neighbour index such as HNSW or IVF over millions of chunks).</li>
+          <li><b>Keyword baseline:</b> a BM25-lite score with stop-word removal and crude plural stemming: <code>Σ idf(w)·f(k₁+1)/(f + k₁(1−b+b·|d|/avgdl))</code>, k₁ = 1.2, b = 0.75. It is fast, exact and great for names and codes, but blind to synonyms. Production systems often combine both (<span class="term">hybrid search</span>) and re-rank with a cross-encoder.</li>
+          <li><b>Chunking:</b> each note here is one short "chunk". With real documents you split text into passages of roughly 100 to 500 tokens, often with overlap, because one vector cannot hold a whole book and the LLM prompt has limited room.</li>
+          <li><b>The map:</b> PCA of the note embeddings (top two principal components, by power iteration on the Gram matrix). The query is projected onto the same axes. Two dimensions throw away most of the 384, so the map is a hint, not the ground truth: the scores are.</li>
+          <li><b>The "G" in RAG:</b> a real system pastes the top-k chunks into a prompt for a language model, which writes the answer and cites sources. Robo's answer here is a fixed template, so it can never invent facts. The live prompt for your question:</li>
+        </ul>
+        <pre class="prompt" id="prompt">Type a question to see the prompt.</pre>
+        <p>Further reading: <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis et al., Retrieval-Augmented Generation (2020)</a> · <a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">Sentence-BERT (2019)</a> · <a href="https://www.sbert.net/" target="_blank" rel="noopener">sentence-transformers docs</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-rag-core.js"></script>
+  <script src="js/live-rag.js"></script>
+</body>
+</html>

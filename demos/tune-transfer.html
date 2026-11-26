@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tricks · Explore ML</title>
+  <meta name="description" content="Transfer learning, live: a small network pretrained on lots of shapes learns new letters from only a handful of examples. Race training from scratch, a frozen-feature linear probe and a gentle full fine-tune.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="sup-kit.css">
+  <link rel="stylesheet" href="tune-kit.css">
+  <style>
+    #pad { touch-action: none; cursor: crosshair; background: var(--canvas-bg); max-width: 220px; margin: 0 auto; }
+    .seen { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    #seen { width: 72px; }
+    .guess { display: grid; gap: 8px; }
+    .guess .g { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+    .guess .g b.big { font-family: var(--font-head); font-size: 1.4rem; line-height: 1; }
+    .guess .g .bar { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+    .guess .g .bar > i { display: block; height: 100%; border-radius: 999px; }
+  </style>
+</head>
+<body data-page="demo" data-topic="tune" data-demo="tune-transfer">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="wrench"></i> Fine-tuning</span>
+      <h1>New <span class="em">Tricks</span></h1>
+      <p class="hero-sub">Robo has already practised on <b>thousands</b> of drawn shapes. Now it must learn four new letters, <b>T, L, X and V</b>, from only a few examples. Does all that old practice help? Race three ways of learning and find out.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say">First, Robo goes to "shape school" right here in your browser. Watch the bar fill up!</p>
+      </div>
+    </section>
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="card" style="margin-bottom:12px;padding:12px 14px">
+          <h3 style="margin:0"><i data-icon="book"></i> Step 1: shape school <span class="stepc" id="preinfo">starting…</span></h3>
+          <div class="prog" aria-hidden="true"><i id="prebar"></i></div>
+          <canvas id="src" class="cv" role="img" aria-label="Examples of the twelve shapes Robo practised on: circle, square, triangle, plus, slash, backslash, equals, bar, arrow, cup, zigzag and dot"></canvas>
+          <p class="cap">Robo studies 4,000 random drawings of these 12 shapes. Its brain learns little "stroke spotters" along the way.</p>
+        </div>
+        <p class="howto"><b>How to play:</b> pick how many letter examples Robo gets, then press <b>Race</b>. All three learners see the same few examples and are tested on 400 new letters they have never seen.</p>
+        <div class="cp-head" style="margin-bottom:8px">
+          <h3 style="margin:0"><i data-icon="flag"></i> Step 2: the race <span class="stepc" id="steps">step 0</span></h3>
+          <div class="btn-row">
+            <button class="btn primary small" id="run" aria-pressed="false" disabled><i data-icon="play"></i> Race</button>
+            <button class="btn ghost small" id="restart" disabled><i data-icon="reset"></i> Start again</button>
+            <button class="btn ghost small" id="newex" disabled><i data-icon="shuffle"></i> New examples</button>
+          </div>
+        </div>
+        <canvas id="ex" class="cv" role="img" aria-label="The few example letters all three learners study"></canvas>
+        <p class="cap" id="excap">The examples every learner gets to study.</p>
+        <div class="trio" style="margin-top:10px">
+          <div class="stat"><div class="k" style="color:var(--rl)">From scratch</div><div class="v" id="a0">-</div></div>
+          <div class="stat"><div class="k" style="color:var(--sup)">Frozen + new head</div><div class="v" id="a1">-</div></div>
+          <div class="stat"><div class="k" style="color:var(--accent)">Gentle fine-tune</div><div class="v" id="a2">-</div></div>
+        </div>
+        <h3 class="subhead"><i data-icon="trend"></i> Score on 400 new letters while practising</h3>
+        <canvas id="chart" class="cv" role="img" aria-label="Line chart of test accuracy against practice steps for the three learners"></canvas>
+        <div class="legend" style="margin-top:6px">
+          <span><i style="background:var(--rl)"></i>from scratch (random brain)</span>
+          <span><i style="background:var(--sup)"></i>frozen old brain + new last layer</span>
+          <span><i style="background:var(--accent)"></i>old brain, everything gently nudged</span>
+        </div>
+        <div class="cp-head" style="margin-top:14px">
+          <h3 style="margin:0"><i data-icon="gauge"></i> Step 3: does it help more with few examples?</h3>
+          <button class="btn small" id="sweep" disabled><i data-icon="zap"></i> Try every amount</button>
+        </div>
+        <canvas id="sw" class="cv" role="img" aria-label="Chart of final test accuracy against number of examples for the three learners" style="margin-top:8px"></canvas>
+        <p class="cap" id="swcap">Robo races all three learners with 5, 10, 20, 30, 40 and 50 examples (two different example sets each) and plots the final scores.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <div class="field">
+            <label for="n">Letter examples Robo gets <span class="val"><b data-for="n">12</b></span></label>
+            <input type="range" id="n" min="5" max="50" step="1" value="12">
+            <div class="hint">Shared out evenly between T, L, X and V. Changing it starts the race again.</div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><i data-icon="pencil"></i> Draw a letter</h3>
+          <canvas id="pad" class="cv" role="img" aria-label="Drawing pad: draw a T, L, X or V with your finger or mouse"></canvas>
+          <div class="seen">
+            <p class="cap" style="margin:0">Draw a big <b>T, L, X or V</b>. Right: what Robo sees (12 × 12 dots).</p>
+            <canvas id="seen" class="cv" role="img" aria-label="Your drawing shrunk to 12 by 12 dots"></canvas>
+          </div>
+          <div class="btn-row"><button class="btn small ghost" id="clear"><i data-icon="eraser"></i> Clear</button></div>
+          <div class="guess" id="guess" aria-live="polite"><p class="cap" style="margin:0">Each learner's guess shows up here.</p></div>
+        </div>
+      </aside>
+    </section>
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-head"><span class="tick"></span><span>Head start: with 10 examples or fewer, race until a learner that kept Robo's old brain beats "from scratch" by 15 points or more.</span></div>
+      <div class="chal" id="c-sweep"><span class="tick"></span><span>Big picture: press <b>Try every amount</b> and see the gap between old brain and new brain shrink as examples grow.</span></div>
+      <div class="chal" id="c-catch"><span class="tick"></span><span>Catching up: with 40 examples or more, race 150+ steps. Is "from scratch" now within 12 points of the gentle fine-tune?</span></div>
+      <div class="chal" id="c-draw"><span class="tick"></span><span>Robo reads your hand: draw a letter that the gentle fine-tune learner is at least 70% sure about.</span></div>
+    </section>
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>Shape school taught Robo's brain to spot <b>strokes</b>: straight lines, slants, corners, curves. Nobody told it to; it just helped with the shapes.</li>
+      <li>The new letters are made of the same kinds of strokes. So a brain that already spots strokes only has to learn "which strokes make a T".</li>
+      <li><b>From scratch</b> starts with a random brain. With a handful of examples it cannot work out what strokes even are, so it guesses badly on new letters.</li>
+      <li><b>Frozen + new head</b> locks the old brain and only trains a brand-new last layer. It is quick and safe with very few examples.</li>
+      <li><b>Gentle fine-tune</b> also lets the old brain move a little. With more examples it can tune the stroke spotters for letters and pull ahead.</li>
+      <li>With lots of examples, the from-scratch brain catches up. Old practice matters most when new examples are scarce.</li>
+    </ul></div>
+    <h2 class="section-title"><i data-icon="wrench"></i> How it works</h2>
+    <div class="card"><ol class="steps">
+      <li>A computer draws 4,000 wobbly 12 × 12 pictures of 12 shapes: different sizes, tilts, places and pen widths, plus speckles.</li>
+      <li>Robo's brain (144 dots in → 48 cells → 24 cells → 12 answers) practises on them in small batches for 900 steps.</li>
+      <li>For the new letters we throw away the last layer and add a fresh one with 4 answers: T, L, X, V.</li>
+      <li>Three copies race on the same few examples: a random brain, the old brain with only the new layer learning, and the old brain with everything learning slowly (the old layers 10 times slower).</li>
+      <li>Every few steps, all three take the same test of 400 new letters, and the chart shows their scores.</li>
+    </ol></div>
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>This is <span class="term">transfer learning</span>. The base model is an MLP <code>144 → 48 → 24 → 12</code> (tanh hidden units, softmax output) <span class="term">pretrained</span> with Adam (lr 0.003, batch 32, 900 steps ≈ 7 epochs) on 4,000 procedurally rendered glyphs of 12 source classes (typically ~95% held-out accuracy). The target task has 4 disjoint classes (T, L, X, V) built from similar strokes, with N labelled examples (round-robin balanced) and a fixed 400-example test set.</p>
+        <ul>
+          <li><span class="term">From scratch</span>: same architecture, fresh random init, Adam lr 0.01, full batch.</li>
+          <li><span class="term">Linear probe</span>: the 24-d penultimate features are <span class="term">frozen</span>; only a new softmax head <code>W<sub>h</sub> ∈ ℝ<sup>4×24</sup></code> is trained. Few parameters, so low variance: often best at the smallest N.</li>
+          <li><span class="term">Full fine-tune</span>: all weights train from the pretrained init with a new head; body layers use a 10× smaller learning rate (discriminative learning rates) so the useful features are adjusted, not destroyed. It usually overtakes the probe as N grows.</li>
+          <li>The sweep shows <span class="term">sample efficiency</span>: the pretrained init acts like a strong prior, and the advantage shrinks as N grows. Transfer only helps when source and target share structure; for unrelated targets, pretrained features can even hurt (negative transfer).</li>
+          <li>Modern practice is the same recipe at scale: ImageNet- or CLIP-pretrained backbones, or language models, adapted with a probe or fine-tune on a small labelled set.</li>
+        </ul>
+        <p>Everything is seeded (mulberry32), so a given N gives the same race. Your drawing is cropped to its bounding box, centred and averaged down to 12 × 12 before going in. No downloads: all training happens live in this tab.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/tune-net.js"></script>
+  <script src="js/tune-ui.js"></script>
+  <script src="js/tune-transfer-core.js"></script>
+  <script src="js/tune-transfer.js"></script>
+</body>
+</html>

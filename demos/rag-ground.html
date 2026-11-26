@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open-Book Robo · Explore ML</title>
+  <meta name="description" content="The whole RAG loop, visible: a closed-book model makes things up, an open-book one looks up notes, stuffs them into the prompt and cites them, and a fact checker colours every sentence.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .chal { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: .92rem; padding: 6px 0; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; margin-top: 2px; }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal.done { color: var(--good); }
+    .cap { margin: 4px 2px 0; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .modes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .q-row { display: flex; gap: 8px; align-items: center; }
+    .q-row input { flex: 1; min-width: 0; font-size: 1rem; padding: 10px 12px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; }
+    .q-row input:focus { outline: none; border-color: var(--accent); }
+    .tries { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .tries button { border: 2px solid var(--line); background: var(--bg-2); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: .8rem; cursor: pointer; }
+    .tries button:hover { border-color: var(--accent); color: var(--accent); }
+    .tries button.none { border-style: dashed; }
+    .flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    @media (max-width: 720px) { .flow { grid-template-columns: 1fr; } }
+    .box { border: 2px solid var(--line); border-radius: 14px; padding: 10px; background: var(--card); transition: opacity .3s, border-color .3s; min-width: 0; }
+    .box h4 { margin: 0 0 8px; display: flex; gap: 6px; align-items: center; font-size: .95rem; }
+    .box h4 .n { font-family: var(--font-head); background: var(--accent); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-size: .8rem; flex: none; }
+    .box.off { opacity: .45; }
+    .box.lit { border-color: var(--accent); }
+    .box.answer-box { grid-column: 1 / -1; }
+    .notes { display: grid; gap: 5px; max-height: 330px; overflow: auto; padding-right: 2px; }
+    .note { border: 2px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: .8rem; font-weight: 600; color: var(--ink-2); display: grid; gap: 3px; transition: opacity .3s, border-color .3s, background .3s; }
+    .note .top { display: flex; align-items: center; gap: 6px; }
+    .note .r { font-family: var(--font-head); background: var(--muted); color: #fff; border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; font-size: .72rem; flex: none; }
+    .note .bt { flex: 1; height: 8px; border-radius: 999px; background: var(--bg-2); border: 2px solid var(--line); overflow: hidden; position: relative; }
+    .note .bf { display: block; height: 100%; width: 0; background: var(--muted); border-radius: 999px; transition: width .35s cubic-bezier(.2,.8,.3,1); }
+    .note .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+    .note .sc { font-family: var(--font-mono); font-size: .72rem; min-width: 32px; text-align: right; }
+    .note.used { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+    .note.used .r { background: var(--accent); }
+    .note.used .bf { background: var(--accent); }
+    .note.weak { border-style: dashed; }
+    .note.dim { opacity: .5; }
+    .note.poison { border-color: var(--bad); }
+    .note.poison .pz { color: var(--bad); font-weight: 800; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+    .note mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .closed-book { display: grid; place-items: center; gap: 6px; text-align: center; padding: 24px 10px; color: var(--muted); font-weight: 800; }
+    .closed-book .ic { width: 42px; height: 42px; }
+    pre.prompt { white-space: pre-wrap; word-break: break-word; background: var(--bg-2); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .76rem; margin: 0; max-height: 330px; overflow: auto; }
+    pre.prompt .ctx { color: var(--accent); font-weight: 700; }
+    .ans { display: grid; gap: 6px; font-weight: 700; font-size: 1rem; line-height: 1.5; }
+    .sent { border-radius: 10px; padding: 6px 10px; border: 2px solid transparent; display: flex; gap: 8px; align-items: flex-start; }
+    .sent .badge { flex: none; font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; border-radius: 999px; padding: 2px 7px; color: #fff; margin-top: 3px; }
+    .sent.ok { background: color-mix(in srgb, var(--good) 16%, var(--card)); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+    .sent.ok .badge { background: var(--good); }
+    .sent.bad { background: color-mix(in srgb, var(--bad) 13%, var(--card)); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+    .sent.bad .badge { background: var(--bad); }
+    .sent.idk { background: var(--bg-2); border-color: var(--line); }
+    .sent.idk .badge { background: var(--muted); }
+    .sent .cite { color: var(--accent); font-weight: 800; }
+    .sent small { display: block; font-size: .74rem; color: var(--muted); font-weight: 700; }
+    .sent.pending { opacity: .0; transform: translateY(4px); }
+    .sent { transition: opacity .3s, transform .3s; }
+    .verdict { font-size: .85rem; font-weight: 800; color: var(--muted); margin: 4px 0 0; }
+    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat { min-width: 0; padding: 8px 10px; }
+    .stat .v { font-size: 1.3rem; }
+    .toggle { display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: .9rem; cursor: pointer; }
+    .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+    table.exam { width: 100%; border-collapse: collapse; font-size: .8rem; font-weight: 700; }
+    table.exam th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); padding: 2px 4px; }
+    table.exam td { padding: 3px 4px; border-top: 2px solid var(--line); vertical-align: top; }
+    table.exam td.g { text-align: center; white-space: nowrap; }
+    .g-right { color: var(--good); } .g-wrong { color: var(--bad); } .g-idk { color: var(--muted); }
+    .exam-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .exam-sum .stat .v { font-size: 1.05rem; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="rag" data-demo="rag-ground">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="search"></i> RAG &amp; Retrieval</span>
+      <h1>Open-Book <span class="em">Robo</span></h1>
+      <p class="hero-sub">Robo has a little library of notes about Moonberry Island, a place he never learned about. With the book <b>closed</b>, he guesses from memory and confidently makes things up. With the book <b>open</b>, he looks up the right notes first, copies the facts and says where each one came from. A fact checker colours every sentence.</p>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">I'm in <b>closed-book</b> mode: no notes, just my memory. Pick a question and I'll answer with total confidence. Will I be right?</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="modes">
+          <div class="seg" id="mode" role="radiogroup" aria-label="Book mode">
+            <button type="button" data-m="closed" class="on" role="radio" aria-checked="true">Book closed</button>
+            <button type="button" data-m="open" role="radio" aria-checked="false">Book open (RAG)</button>
+          </div>
+          <button class="btn small ghost" id="again"><i data-icon="repeat"></i> Ask again</button>
+        </div>
+        <form class="q-row" id="qform">
+          <input type="text" id="q" aria-label="Your question" placeholder="Ask about Moonberry Island…" maxlength="140" autocomplete="off">
+          <button class="btn primary small" type="submit"><i data-icon="chat"></i> Ask</button>
+        </form>
+        <div class="tries" id="tries" aria-label="Questions to try"></div>
+
+        <div class="flow">
+          <div class="box" id="b-look">
+            <h4><span class="n">1</span> Look it up <span class="muted" style="font-weight:700;font-size:.78rem;margin-left:auto">match score</span></h4>
+            <div id="notes"></div>
+          </div>
+          <div class="box" id="b-prompt">
+            <h4><span class="n">2</span> Stuff the prompt</h4>
+            <pre class="prompt" id="prompt"></pre>
+            <p class="cap">This is exactly what a real chatbot would be sent.</p>
+          </div>
+          <div class="box answer-box" id="b-answer">
+            <h4><span class="n">3</span> Answer + fact check</h4>
+            <div class="ans" id="answer" aria-live="polite"></div>
+            <p class="verdict" id="verdict"></p>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="card">
+          <h3><i data-icon="gauge"></i> Fact check score</h3>
+          <div class="two">
+            <div class="stat"><div class="k">Grounded</div><div class="v" id="s-ground">-</div></div>
+            <div class="stat"><div class="k">Made up</div><div class="v" id="s-hall">-</div></div>
+          </div>
+          <p class="cap" style="margin:0">Totals for every question you've asked. Grounded = sentences backed by a note. Made up = sentences no note supports (hallucinations).</p>
+          <button class="btn small ghost" id="reset-score"><i data-icon="reset"></i> Reset score</button>
+        </div>
+        <div class="card">
+          <h3><i data-icon="wrench"></i> Knobs</h3>
+          <div class="field">
+            <span class="lbl">Notes to read (k) <span class="val" id="k-val">3</span></span>
+            <div class="seg" id="kseg"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3" class="on">3</button><button data-k="5">5</button></div>
+          </div>
+          <div class="field">
+            <label for="thr">"I don't know" line <span class="val" data-for="thr">0.50</span></label>
+            <input type="range" id="thr" min="0" max="1" step="0.05" value="0.5">
+            <span class="hint">Notes that match less than this are ignored. If none is left, Robo says "I don't know".</span>
+          </div>
+          <label class="toggle"><input type="checkbox" id="poison"> Poison the library</label>
+          <span class="hint muted" style="font-size:.82rem;margin-top:-8px">Sneak in a note with wrong facts.</span>
+          <label class="toggle"><input type="checkbox" id="chatty"> Let Robo add his own words</label>
+          <span class="hint muted" style="font-size:.82rem;margin-top:-8px">Open book, but Robo also adds a sentence from memory.</span>
+        </div>
+        <div class="card">
+          <h3><i data-icon="trophy"></i> The exam</h3>
+          <p class="muted" style="margin:0;font-size:.86rem">All 12 questions, book closed vs book open, with your current knobs.</p>
+          <button class="btn primary small" id="exam"><i data-icon="play"></i> Run the exam</button>
+          <div id="exam-out"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card lesson-row">
+      <h3><i data-icon="zap"></i> Challenges</h3>
+      <div class="chal" id="c-hall"><span class="tick"></span><span>Caught you: with the book closed, get an answer the fact checker marks red.</span></div>
+      <div class="chal" id="c-ground"><span class="tick"></span><span>Open the book: get a fully green answer with a citation like [1].</span></div>
+      <div class="chal" id="c-idk"><span class="tick"></span><span>Honest Robo: ask something the library doesn't know (dashed buttons) and get "I don't know".</span></div>
+      <div class="chal" id="c-poison"><span class="tick"></span><span>Garbage in: poison the library and get a green, cited answer that is still <b>wrong</b>.</span></div>
+      <div class="chal" id="c-exam"><span class="tick"></span><span>Top of the class: run the exam with the book open and score 12 out of 12.</span></div>
+    </section>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap"><ul>
+      <li>With the book closed, Robo only had his memory of other places. He still answered, confidently, and was wrong: that's a <b>hallucination</b>.</li>
+      <li>With the book open, he first <b>looked up</b> the best notes, pasted them into his prompt, and answered only from them, with [1] [2] pointing to the source.</li>
+      <li>The fact checker could check each sentence against the note it cites. Green = backed by a note, red = made up.</li>
+      <li>When no note matched well enough, a good open-book Robo says <b>"I don't know"</b> instead of guessing.</li>
+      <li>But a wrong note gives a wrong answer that still looks grounded. Open-book answers are only as good as the library.</li>
+    </ul></div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="search"></i></div><h3>Retrieve</h3><p>Score every note by how many of the question's important words it contains. Keep the top k.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="ruler"></i></div><h3>Filter</h3><p>Throw away notes below the "I don't know" line. Nothing left? Say so.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="layers"></i></div><h3>Stuff the prompt</h3><p>Paste the notes, numbered, above the question, with the rule "only use these notes".</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="pencil"></i></div><h3>Answer</h3><p>Copy the best-matching sentences and tag each with the number of its note.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="check"></i></div><h3>Check</h3><p>For each sentence, look in the note it cites. If the important words are there, it's green.</p></div>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p><span class="term">Retrieval-Augmented Generation</span> (Lewis et al., 2020) conditions a generator on retrieved passages instead of relying on what is stored in its weights (<span class="term">parametric memory</span>). Everything here runs in the page with no model download, so each stage is a transparent stand-in for the real thing:</p>
+        <ul>
+          <li><b>Closed-book model:</b> a word <span class="term">trigram language model</span> trained live on 31 generic sentences (none about the island), with back-off to bigrams and unigrams, sampled with a seeded RNG from a template stem. It produces fluent, confident, wrong answers, the same failure mode as a large model asked about something outside its training data. "Ask again" re-samples, so the hallucination changes while the confidence doesn't.</li>
+          <li><b>Retriever:</b> score = IDF-weighted share of the query's content words found in the note, <code>Σ<sub>w∈q∩d</sub> idf(w) / Σ<sub>w∈q</sub> idf(w)</code>, ties broken by BM25. Real systems use dense embeddings (see the <i>Ask My Notes</i> lesson) or hybrid search.</li>
+          <li><b>Abstention:</b> passages under the score threshold are dropped; with none left the system answers "I don't know". Too low a threshold lets weak matches through; too high refuses answerable questions (try 0.7: the ferry question fails).</li>
+          <li><b>Generator:</b> extractive. It picks the one or two sentences from the kept passages that share the most IDF-weighted words with the question and appends <code>[i]</code> citations. A real LLM paraphrases, which is why it can drift from its sources; the "add his own words" toggle simulates that by appending a trigram sentence.</li>
+          <li><b>Fact checker:</b> an attribution check, a lexical stand-in for an NLI/entailment model. Sentence <code>s</code> is supported by its cited source <code>d</code> if <code>Σ<sub>w∈s∩d</sub> idf(w) / Σ<sub>w∈s</sub> idf(w) ≥ 0.8</code>. Uncited sentences are checked against the whole library. Grounded-ness = supported / all factual sentences; abstentions count as neither.</li>
+          <li><b>Poisoning:</b> a wrong note that matches strongly gets retrieved and cited, so the answer is wrong but passes the attribution check. Grounding measures faithfulness to sources, not truth, which is why corpus quality, provenance and access control matter (and why injected documents are an attack surface).</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis et al., Retrieval-Augmented Generation (2020)</a> · <a href="https://en.wikipedia.org/wiki/Hallucination_(artificial_intelligence)" target="_blank" rel="noopener">Hallucination (Wikipedia)</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/live-rag-core.js"></script>
+  <script src="js/rag-ground-core.js"></script>
+  <script src="js/rag-ground.js"></script>
+</body>
+</html>

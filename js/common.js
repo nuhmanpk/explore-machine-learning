@@ -162,6 +162,26 @@
       return `<div class="prog" data-complete="${total > 0 && done === total}"><div class="prog-bar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-valuetext="${done} of ${total} done"><i style="width:${pct}%"></i></div><span class="prog-txt">${done} of ${total} done</span></div>`;
     },
     badge(id) { return progress.isDone(id) ? `<span class="done-badge" title="You finished this lesson">${icon("check")}<span>Done</span></span>` : ""; },
+    // Daily streak: any day you open or finish a lesson counts. Kept as a short list of dates.
+    touchDay() {
+      const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const days = store.get("days", []);
+      if (!Array.isArray(days)) return;
+      if (days[days.length - 1] !== key) { days.push(key); store.set("days", days.slice(-60)); }
+    },
+    streak() {
+      const days = new Set(store.get("days", []) || []);
+      let n = 0;
+      const d = new Date();
+      const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+      if (!days.has(key(d))) d.setDate(d.getDate() - 1); // today not started yet: yesterday's streak still counts
+      while (days.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
+      return n;
+    },
+    streakChip() {
+      const n = progress.streak();
+      return n ? `<span class="chip streak" title="Days in a row you have learned something">${icon("zap")} ${n}-day streak</span>` : "";
+    },
     resetLink() {
       return `<button type="button" class="reset-link" data-reset-progress>Reset my progress</button>`;
     },
@@ -176,6 +196,7 @@
     const host = document.getElementById("next-nav");
     const id = document.body.dataset.demo;
     if (!host || !id || !findDemo(id)) return;
+    progress.touchDay();
     const wrap = document.createElement("div");
     wrap.className = "done-row";
     wrap.innerHTML = `<button type="button" class="btn done-btn" aria-pressed="false"></button>${progress.resetLink()}`;
@@ -192,7 +213,7 @@
       const on = !progress.isDone(id);
       progress.set(id, on);
       paint();
-      if (on) { toast("Lesson complete! Great job."); confetti(40); }
+      if (on) { progress.touchDay(); const n = progress.streak(); toast(n > 1 ? `Lesson complete! ${n}-day streak, keep it going.` : "Lesson complete! Great job."); confetti(40); }
     });
     const check = () => {
       const c = document.querySelectorAll(".chal");
@@ -207,6 +228,11 @@
 
   // ---------- theme + preferences ----------
   // theme: "light" | "dark" | "auto" (follow the device). text: "normal" | "large" | "xl". motion: "auto" | "reduce".
+  const LEVELS_META = [
+    ["beginner", "Beginner", "Stories, games and pictures. No maths.", "sparkles"],
+    ["intermediate", "Intermediate", "The real names, the key idea and one formula.", "book"],
+    ["advanced", "Advanced", "Full maths, Python code and the original papers.", "flask"],
+  ];
   const sysDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   const realMatchMedia = window.matchMedia ? window.matchMedia.bind(window) : null;
   const prefs = {
@@ -215,6 +241,8 @@
     get motion() { return store.get("motion") || "auto"; },
     // words: "on" | "off". Dotted-underline word helpers (glossary popovers) on lessons and chapter pages.
     get words() { return store.get("words") === "off" ? "off" : "on"; },
+    // level: "beginner" | "intermediate" | "advanced". How deep every lesson explains itself.
+    get level() { const v = store.get("level"); return LEVELS_META.some(([k]) => k === v) ? v : "beginner"; },
   };
   function applyTheme(t) {
     const dark = t === "dark" || (t === "auto" && sysDark && sysDark.matches);
@@ -225,6 +253,7 @@
     document.documentElement.setAttribute("data-text", prefs.text);
     document.documentElement.setAttribute("data-motion", prefs.motion);
     document.documentElement.setAttribute("data-words", prefs.words);
+    document.documentElement.setAttribute("data-level", prefs.level);
   }
   // Lessons ask matchMedia("(prefers-reduced-motion: reduce)"); the Reduce motion setting answers yes for them too.
   if (realMatchMedia) window.matchMedia = (q) => {
@@ -254,19 +283,21 @@
     const seg = (name, label, opts) => `<fieldset class="set-row"><legend>${label}</legend><div class="seg" role="radiogroup">${opts.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`).join("")}</div></fieldset>`;
     dlg.innerHTML = `<form method="dialog" class="set-body">
       <div class="set-head"><h2 id="settings-title">${icon("settings")} Settings</h2><button class="icon-btn" value="close" aria-label="Close settings">${icon("x")}</button></div>
+      ${seg("level", "My level <small class=\"muted\">(how deep lessons explain things)</small>", LEVELS_META.map(([v, t]) => [v, t]))}
       ${seg("theme", "Colours", [["light", "Light"], ["dark", "Dark"], ["auto", "Same as my device"]])}
       ${seg("text", "Text size", [["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]])}
       ${seg("motion", "Movement", [["auto", "Normal"], ["reduce", "Calm (less motion)"]])}
       ${seg("words", "Show word helpers <small class=\"muted\">(tap a dotted word to see what it means)</small>", [["on", "On"], ["off", "Off"]])}
       <div class="set-row"><div class="set-lbl">Your progress</div>
         <p class="muted" id="set-prog"></p>
+        <p><a href="${BASE}certificate.html">${icon("trophy")} My certificates</a></p>
         <div class="btn-row"><button type="button" class="btn small" id="set-reset-prog">${icon("reset")} Reset my progress</button><button type="button" class="btn small ghost" id="set-reset-all">${icon("shuffle")} Restore default settings</button></div>
       </div>
       <p class="muted set-note">Everything is saved only on this device, in your browser.</p>
     </form>`;
     document.body.appendChild(dlg);
     const sync = () => {
-      for (const k of ["theme", "text", "motion", "words"]) { const r = dlg.querySelector(`input[name="${k}"][value="${prefs[k]}"]`); if (r) r.checked = true; }
+      for (const k of ["level", "theme", "text", "motion", "words"]) { const r = dlg.querySelector(`input[name="${k}"][value="${prefs[k]}"]`); if (r) r.checked = true; }
       const c = progress.count();
       dlg.querySelector("#set-prog").textContent = `${c.done} of ${c.total} lessons marked done.`;
       dlg.querySelector("#set-reset-prog").disabled = c.done === 0;
@@ -274,6 +305,7 @@
     dlg.addEventListener("change", (e) => {
       const r = e.target; if (!r.name) return;
       if (r.name === "theme") { setTheme(r.value); const t = document.getElementById("theme-btn"); if (t) t.innerHTML = icon(isDark() ? "sun" : "moon"); }
+      else if (r.name === "level") setLevel(r.value);
       else if (r.name === "words") { store.set("words", r.value); applyPrefs(); applyWordHelpers(); }
       else { store.set(r.name, r.value); applyPrefs(); if (r.name === "motion") toast(r.value === "reduce" ? "Calm mode on. Reload a lesson to apply it fully." : "Normal movement."); }
     });
@@ -288,6 +320,144 @@
     });
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
     btn.addEventListener("click", () => { sync(); dlg.showModal(); });
+  }
+
+  // ---------- learning level (beginner / intermediate / advanced) ----------
+  // Lesson + chapter text for the deeper levels lives in js/levels/<chapter-id>.js (window.LEVELS),
+  // loaded only on the pages that need it. Beginner uses the kid text already in catalog.js.
+  const levelMeta = (v) => LEVELS_META.find(([k]) => k === v) || LEVELS_META[0];
+  function setLevel(v, quiet) {
+    if (!LEVELS_META.some(([k]) => k === v) || v === prefs.level) return;
+    store.set("level", v);
+    applyPrefs();
+    document.dispatchEvent(new CustomEvent("levelchange", { detail: v }));
+    if (!quiet) toast(`${levelMeta(v)[1]} level: ${levelMeta(v)[2]}`);
+  }
+  const levelLoads = {};
+  function loadLevels(chapterId) {
+    if (!chapterId) return Promise.resolve();
+    if (window.LEVELS && window.LEVELS["@" + chapterId]) return Promise.resolve();
+    if (!levelLoads[chapterId]) {
+      levelLoads[chapterId] = new Promise((resolve) => {
+        const s = document.createElement("script");
+        s.src = `${BASE}js/levels/${chapterId}.js`;
+        s.onload = resolve;
+        s.onerror = resolve; // no file yet: the box falls back gracefully
+        document.head.appendChild(s);
+      });
+    }
+    return levelLoads[chapterId];
+  }
+  function levelTabs(prefix) {
+    return `<div class="lvl-tabs" role="radiogroup" aria-label="Explain it at this level">${LEVELS_META.map(([k, name, , ic]) =>
+      `<button type="button" role="radio" class="lvl-tab" data-level-set="${k}" aria-checked="${k === prefs.level}" id="${prefix}-${k}">${icon(ic)}<span>${name}</span></button>`).join("")}</div>`;
+  }
+  const missingLevel = (what) => `<p class="lvl-soon">${icon("pencil")} The ${what} write-up for this one is still being written. Open <b>For grown-ups</b> below for the real details.</p>`;
+
+  function lessonLevelHTML(f) {
+    const L = (window.LEVELS || {})[f.demo.id];
+    const lvl = prefs.level;
+    if (lvl === "beginner") {
+      return `<p>${f.demo.kid || ""}</p>${f.topic.analogy ? `<p class="lvl-analogy">${icon("bulb")} ${f.topic.analogy}</p>` : ""}
+        <p class="lvl-hint">Ready for more? Pick <b>Intermediate</b> for the real names, or <b>Advanced</b> for the maths and code.</p>`;
+    }
+    if (lvl === "intermediate") return L && L.mid ? `<div class="lvl-mid">${L.mid}</div>` : missingLevel("intermediate");
+    const P = L && L.pro;
+    if (!P) return missingLevel("advanced");
+    let h = "";
+    if (P.math) h += `<h4 class="lvl-h">${icon("ruler")} The maths</h4><div class="lvl-math">${P.math}</div>`;
+    if (P.notes && P.notes.length) h += `<h4 class="lvl-h">${icon("info")} Things to know</h4><ul class="lvl-notes">${P.notes.map((n) => `<li>${n}</li>`).join("")}</ul>`;
+    if (P.code) h += `<h4 class="lvl-h">${icon("cpu")} Try it in Python</h4><div class="lvl-code"><button type="button" class="btn small ghost lvl-copy">${icon("check")} Copy</button><pre><code>${esc(P.code.replace(/^\n+|\s+$/g, ""))}</code></pre></div>`;
+    if (P.read && P.read.length) h += `<h4 class="lvl-h">${icon("book")} Read the source</h4><ul class="lvl-read">${P.read.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>`;
+    return h;
+  }
+
+  function buildLevelBox() {
+    const page = pageKind();
+    let f = null, chapterId = null, anchor = null, where = "before";
+    if (page === "demo") {
+      f = findDemo(document.body.dataset.demo);
+      if (!f) return;
+      chapterId = f.topic.id;
+      const stage = document.querySelector("main .stage");
+      if (stage) { anchor = stage; where = "after"; }
+      else anchor = document.querySelector("main h2.section-title") || document.getElementById("next-nav");
+    } else if (page === "topic") {
+      const t = findTopic(new URLSearchParams(location.search).get("t")) || CATALOG[0];
+      chapterId = t.id;
+      anchor = document.querySelector("main .topic-hero"); where = "after";
+    } else return;
+    if (!anchor || document.getElementById("level-box")) return;
+    const box = document.createElement("section");
+    box.id = "level-box";
+    box.className = "level-box card";
+    box.setAttribute("data-no-gloss", "");
+    box.setAttribute("aria-labelledby", "level-box-h");
+    anchor.parentNode.insertBefore(box, where === "after" ? anchor.nextSibling : anchor);
+    const render = () => {
+      const lvl = prefs.level;
+      let body;
+      if (f) body = lessonLevelHTML(f);
+      else {
+        const C = (window.LEVELS || {})["@" + chapterId];
+        const t = findTopic(chapterId);
+        body = lvl === "beginner" ? `<p>${t.kid || ""}</p>` : C && C[lvl === "advanced" ? "pro" : "mid"] ? `<div class="lvl-mid">${C[lvl === "advanced" ? "pro" : "mid"]}</div>` : missingLevel(lvl);
+      }
+      box.dataset.level = lvl;
+      box.innerHTML = `<div class="lvl-head"><h2 id="level-box-h">${icon("gauge")} ${f ? "Explain it my way" : "This chapter, at your level"}</h2>${levelTabs("lvlbox")}</div>
+        <div class="lvl-body" aria-live="polite">${body}</div>`;
+      // Advanced learners want the grown-up corner open; beginners get it tucked away.
+      document.querySelectorAll("details.grownups").forEach((d) => { d.open = lvl === "advanced"; });
+    };
+    render();
+    loadLevels(chapterId).then(render);
+    document.addEventListener("levelchange", render);
+    box.addEventListener("click", (e) => {
+      const c = e.target.closest(".lvl-copy");
+      if (c) {
+        const code = box.querySelector(".lvl-code code").textContent;
+        (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast("Code copied. Paste it into Python or a notebook."), () => toast("Select the code and copy it by hand."));
+      }
+    });
+  }
+  // Any [data-level-set] button anywhere (lesson box, home picker, topbar menu) switches level.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-level-set]");
+    if (!b) return;
+    setLevel(b.dataset.levelSet);
+    paintLevelButtons();
+  });
+  function paintLevelButtons() {
+    document.querySelectorAll("[data-level-set]").forEach((b) => {
+      const on = b.dataset.levelSet === prefs.level;
+      if (/radio/.test(b.getAttribute("role") || "")) b.setAttribute("aria-checked", on); else b.setAttribute("aria-pressed", on);
+    });
+    const lb = document.getElementById("level-btn");
+    if (lb) { const [, name, , ic] = levelMeta(prefs.level); lb.innerHTML = `${icon(ic)}<span>${name}</span>`; lb.title = `Level: ${name}. Click to change.`; }
+  }
+  document.addEventListener("levelchange", paintLevelButtons);
+  // Topbar level button: a small menu with the three levels.
+  function buildLevelMenu() {
+    const btn = document.getElementById("level-btn");
+    if (!btn) return;
+    const menu = document.createElement("div");
+    menu.className = "level-menu"; menu.id = "level-menu"; menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    menu.innerHTML = `<p class="lm-title">How deep should lessons go?</p>` + LEVELS_META.map(([k, name, desc, ic]) =>
+      `<button type="button" role="menuitemradio" class="lm-item" data-level-set="${k}">${icon(ic)}<span><b>${name}</b><small>${desc}</small></span></button>`).join("");
+    btn.parentNode.insertBefore(menu, btn.nextSibling);
+    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      menu.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+      if (open) { paintLevelMenu(); (menu.querySelector('[aria-checked="true"]') || menu.querySelector("button")).focus(); }
+    });
+    const paintLevelMenu = () => menu.querySelectorAll(".lm-item").forEach((b) => b.setAttribute("aria-checked", b.dataset.levelSet === prefs.level));
+    menu.addEventListener("click", (e) => { if (e.target.closest(".lm-item")) setTimeout(close, 120); });
+    document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { close(); btn.focus(); } });
+    paintLevelButtons();
   }
 
   // ---------- canvas ----------
@@ -402,6 +572,8 @@
       }
     } else if (page === "plans") {
       crumbs = `<span class="sep">/</span><span class="here">${icon("flag")} Learning plans</span>`;
+    } else if (page === "certificate") {
+      crumbs = `<span class="sep">/</span><span class="here">${icon("trophy")} Certificate</span>`;
     } else if (page === "glossary") {
       crumbs = `<span class="sep">/</span><span class="here">${icon("book")} Glossary</span>`;
     }
@@ -415,6 +587,7 @@
         <a class="icon-btn" href="https://www.kaggle.com/nuhmanpk" target="_blank" rel="noopener" title="Kaggle" aria-label="Kaggle">${icon("kaggle")}</a>
         <a class="icon-btn sponsor" href="https://www.buymeacoffee.com/nuhmanpk" target="_blank" rel="noopener" title="Sponsor" aria-label="Sponsor this project">${icon("heart")}</a>
       </nav>
+      <button type="button" class="nav-plans level-btn" id="level-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="level-menu"></button>
       <a class="nav-plans" href="${BASE}plans.html" title="Learning plans"${page === "plans" ? ' aria-current="page"' : ""}>${icon("flag")}<span>Plans</span></a>
       <a class="nav-plans nav-gloss" href="${BASE}glossary.html" title="Glossary: every word explained" aria-label="Glossary"${page === "glossary" ? ' aria-current="page"' : ""}>${icon("book")}<span>Glossary</span></a>
       <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Open settings" aria-haspopup="dialog">${icon("settings")}</button>
@@ -455,8 +628,7 @@
     el.className = "lesson-path";
     el.setAttribute("aria-label", "Lessons in this chapter");
     el.innerHTML = `<a class="lp-chapter" href="${BASE}topic.html?t=${t.id}">${f.chapter === 0 ? t.name : "Chapter " + f.chapter + " · " + t.name}</a>` +
-      t.demos.map((d, i) => `<a class="lp-step ${i === f.index ? "on" : ""} ${i < f.index ? "done" : ""}" href="${BASE}demos/${d.id}.html" title="${d.name}">
-        <b>${f.chapter}.${i + 1}</b><span>${d.name}</span></a>`).join("");
+      (t.demos.length > 1 ? `<span class="lp-count">Lesson ${f.index + 1} of ${t.demos.length}</span>` : "");
     hero.insertBefore(el, hero.firstChild);
   }
 
@@ -1181,6 +1353,8 @@
     buildMeetModel();
     buildTopbar();
     buildSettings();
+    buildLevelMenu();
+    buildLevelBox();
     buildRobos();
     buildNextNav();
     buildDoneButton();
@@ -1211,6 +1385,7 @@
   window.ML = {
     ticks, BASE, progress, clamp, lerp, rand, randInt, randn, seeded, $, $$, cssVar, store,
     setupCanvas, canvasPoint, say, toast, confetti, bindRange, isDark, roboSVG, icon, hydrateIcons, ICONS,
-    loadGlossary, openHelp,
+    loadGlossary, openHelp, setLevel, loadLevels, LEVELS_META,
+    get level() { return prefs.level; },
   };
 })();

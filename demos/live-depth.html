@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Depth Mirror · Explore ML</title>
+  <meta name="description" content="One ordinary webcam, no 3D glasses: a real pretrained model (Depth Anything V2) guesses how far away everything is, paints your room in near-and-far colours and cuts out the background, live in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <link rel="stylesheet" href="live-vision.css">
+  <style>
+    .mirrors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 640px) { .mirrors { grid-template-columns: 1fr; } }
+    .mirrors .cam-wrap canvas { cursor: crosshair; touch-action: none; }
+    .mtag { position: absolute; top: 8px; left: 8px; z-index: 3; background: rgba(20, 22, 43, .78); color: #fff; font-weight: 800; font-size: .8rem; padding: 3px 10px; border-radius: 999px; pointer-events: none; }
+    .probe { position: absolute; z-index: 6; pointer-events: none; transform: translate(-50%, calc(-100% - 14px)); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 6px 10px; font-weight: 800; font-size: .85rem; white-space: nowrap; box-shadow: var(--shadow-sm); }
+    .probe::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
+    .probe .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid rgba(255,255,255,.6); }
+    .probe-dot { position: absolute; z-index: 5; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink); pointer-events: none; }
+    .legend-bar { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 800; font-size: .85rem; margin-top: 10px; }
+    .legend-bar .grad { height: 16px; border-radius: 999px; border: 2px solid var(--line); position: relative; }
+    .legend-bar .cut { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
+    .legend-bar .cut.hidden { display: none; }
+    .hist { display: flex; align-items: flex-end; gap: 2px; height: 46px; }
+    .hist i { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+    #bg-field.hidden { display: none; }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-depth">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="eye"></i> Live AI Lab · Depth estimation</span>
+      <h1>Depth <span class="em">Mirror</span></h1>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">You have two eyes to tell near from far. Your camera only has <b>one</b>! Can a model guess how far away everything is from a single flat picture? Let's find out. <b>Red means near, blue means far.</b></p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="mirrors" id="mirrors">
+          <div class="cam-wrap">
+            <span class="mtag" id="tag-left">Mirror</span>
+            <canvas id="left" width="320" height="240" style="aspect-ratio:4/3" role="img" aria-label="Your camera picture, with the background effect"></canvas>
+            <div class="cam-off" id="cam-off">
+              <div><i data-icon="camera"></i><span class="big">Camera is off</span>Wake up the model, then press <b>Start camera</b>.</div>
+            </div>
+          </div>
+          <div class="cam-wrap">
+            <span class="mtag">Depth map</span>
+            <canvas id="right" width="320" height="240" style="aspect-ratio:4/3" role="img" aria-label="The depth map: red is near, blue is far"></canvas>
+            <div class="speedo" id="speedo"></div>
+          </div>
+        </div>
+        <video id="video" class="cam-video" playsinline muted aria-hidden="true"></video>
+        <div class="probe hidden" id="probe"></div>
+        <div class="probe-dot hidden" id="probe-dot"></div>
+        <div class="legend-bar" aria-label="Colour key: left is far, right is near">
+          <span>Far</span><span class="grad" id="grad"><span class="cut hidden" id="cut-mark"></span></span><span>Near</span>
+        </div>
+        <div class="src-row">
+          <button class="btn primary" id="cam-btn" disabled><i data-icon="camera"></i> Start camera</button>
+          <button class="btn ghost small hidden" id="flip-btn"><i data-icon="repeat"></i> Flip camera</button>
+          <label class="btn ghost small"><i data-icon="upload"></i> No camera? Use a photo<input type="file" accept="image/*" id="photo" class="hidden" disabled></label>
+          <button class="btn ghost small" id="save" disabled><i data-icon="image"></i> Save picture</button>
+        </div>
+        <div class="photo-row">
+          <span class="muted" style="font-weight:800;font-size:.85rem">Or try a sample photo:</span>
+          <button class="btn small ghost sample-btn" data-src="portrait-of-woman_small.jpg" disabled>Portrait</button>
+          <button class="btn small ghost sample-btn" data-src="city-streets.jpg" disabled>Busy street</button>
+          <button class="btn small ghost sample-btn" data-src="corgi.jpg" disabled>Corgi</button>
+        </div>
+        <div class="cam-msg hidden" id="cam-msg" role="alert"></div>
+        <p class="privacy" style="margin-top:8px"><i data-icon="info"></i> Point at any spot on either picture to measure how near it is. The camera picture never leaves your device.</p>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The depth model</h3>
+          <p class="muted" style="margin:0;font-size:.9rem" id="dl-size">A real model that learned near and far from millions of photos. About <b>27 MB</b>, downloaded once, then it runs on your device.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up the model</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and ready</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="wand"></i> Mirror magic</h3>
+          <div class="seg" id="mode" role="group" aria-label="What the mirror shows"><button data-m="cam" class="on" aria-pressed="true">Camera</button><button data-m="cut" aria-pressed="false">Cut out the back</button><button data-m="fog" aria-pressed="false">Fog</button></div>
+          <div class="field">
+            <label for="thr">Cut-out line <span class="val" data-for="thr"></span></label>
+            <input type="range" id="thr" min="5" max="95" step="1" value="55" aria-describedby="thr-hint">
+            <div class="hint" id="thr-hint">Everything nearer than this line stays. Everything farther gets swapped out (or fogged). No green screen needed!</div>
+          </div>
+          <div class="field" id="bg-field">
+            <span class="lbl">New background</span>
+            <div class="seg" id="bg" role="group" aria-label="Background for the cut-out"><button data-b="stars" class="on" aria-pressed="true">Space</button><button data-b="beach" aria-pressed="false">Beach</button><button data-b="checker" aria-pressed="false">Checkers</button></div>
+          </div>
+          <div class="field">
+            <span class="lbl">Depth colours</span>
+            <div class="seg" id="cmap" role="group" aria-label="Depth colours"><button data-c="rainbow" class="on" aria-pressed="true">Rainbow</button><button data-c="grey" aria-pressed="false">Raw grey</button></div>
+          </div>
+          <div class="field">
+            <span class="lbl">Speedy or detailed?</span>
+            <div class="seg" id="detail" role="group" aria-label="Picture size the model looks at"><button data-px="196" aria-pressed="false">Speedy</button><button data-px="266" class="on" aria-pressed="true">Balanced</button><button data-px="364" aria-pressed="false">Detailed</button></div>
+            <div class="hint">A bigger picture shows finer edges (fingers, hair) but each guess takes longer.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="gauge"></i> Near and far, right now</h3>
+          <div class="hist" id="hist" aria-hidden="true"></div>
+          <div class="stats">
+            <div class="stat"><div class="k">Per guess</div><div class="v" id="st-ms">–</div></div>
+            <div class="stat"><div class="k">Guesses / s</div><div class="v" id="st-fps">–</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="zap"></i> Challenges</h3>
+          <div class="chal" id="c-hand"><span class="tick"></span><span>Hold your hand out so it's <b>closer than your face</b> (a small red patch in front of you).</span></div>
+          <div class="chal" id="c-cut"><span class="tick"></span><span>Make the <b>background disappear</b>: switch on “Cut out the back” and keep just you.</span></div>
+          <div class="chal" id="c-measure"><span class="tick"></span><span>Be a measurer: point at something <b>super close</b> and something <b>far, far away</b>.</span></div>
+          <div class="chal" id="c-fool"><span class="tick"></span><span>Try to <b>fool it</b>: show a photo of a room on a phone or book. Does the photo look flat, or deep?</span></div>
+        </div>
+      </aside>
+    </section>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="camera"></i></div><h3>One flat picture</h3><p>Robo grabs a still from your camera. It has no idea how far anything is, just colours.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="search"></i></div><h3>Look for clues</h3><p>The model learned the clues artists use: things that look bigger are nearer, near things hide far things, faraway stuff is hazy, floors and walls shrink into the distance.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="palette"></i></div><h3>Paint the guess</h3><p>It gives every single pixel a “how near” number. We paint high numbers red and low numbers blue.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="scissors"></i></div><h3>Cut along a line</h3><p>Pick a line. Pixels nearer than the line stay, the rest are swapped for space or a beach. That's the cut-out!</p></div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap">
+      <ul>
+        <li>A model guessed <b>3D</b> from a <b>2D</b> picture. That's called <b>depth estimation</b>, and it worked with one ordinary camera.</li>
+        <li>It only knows <b>nearer and farther</b>, not real centimetres. The nearest thing is always red and the farthest always blue, even if you step back.</li>
+        <li>The cut-out is just a rule on top of the model's guess: “keep pixels nearer than the line”. Video-call background blur works in a similar way.</li>
+        <li>Photos of rooms can fool it, because they have all the same clues as a real room. Your eyes can be fooled the same way!</li>
+        <li>Robots, self-driving cars and phone cameras (portrait mode) use depth guesses like this to understand the world.</li>
+      </ul>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>Model: <code>onnx-community/depth-anything-v2-small</code>, the ONNX export of <a href="https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf" target="_blank" rel="noopener">Depth Anything V2 Small</a> (≈25 M parameters, Apache-2.0), run with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js 3.8</a> through the <code>depth-estimation</code> pipeline. On <b>WebGPU</b> with <code>shader-f16</code> we load the <code>fp16</code> weights (<b>≈50 MB</b>); otherwise we use the 8-bit quantised <code>q8</code> weights (<b>≈27 MB</b>) on <b>WebAssembly</b>. Files are cached by the browser after the first visit.</p>
+        <ul>
+          <li><b>Architecture:</b> a <span class="term">DINOv2</span> ViT-S/14 encoder (14×14 patches) feeding a <span class="term">DPT</span> (Dense Prediction Transformer) decoder that reassembles tokens from four encoder layers into a multi-scale feature pyramid and upsamples to a dense map. V2 was trained on 595K synthetic images with precise depth, then a large teacher pseudo-labelled ~62M real images to train the small student.</li>
+          <li><b>Output:</b> <span class="term">relative inverse depth</span> (disparity-like, larger = nearer), defined only up to an unknown scale and shift (affine-invariant). That is why we only talk about “nearer / farther”, and why the pipeline min–max normalises each frame to 0–255: the reddest pixel is just “the nearest thing in this frame”. No metric distances.</li>
+          <li><b>Pre-processing:</b> the mirrored webcam frame is drawn to a 320×240 canvas; the DPT processor resizes it keeping aspect ratio to a multiple of 14 (we set <code>image_processor.size</code> to 196 / 266 / 364 instead of the default 518 for speed), rescales and normalises with ImageNet mean/std. <b>Post-processing:</b> bilinear upsampling of <code>predicted_depth</code> back to 320×240, then min–max to <code>uint8</code>.</li>
+          <li><b>Our layer</b> (pure functions in <code>live-depth-core.js</code>, unit-tested in Node): an exponential moving average <code>D ← D + 0.5·(D<sub>new</sub> − D)</code> to reduce flicker; a 256-entry colour lookup table (turbo-like); the cut-out is a soft threshold <code>α = clamp((d − (t − s/2)) / s, 0, 1)</code> with <code>s = 20</code>, composited per pixel as <code>α·camera + (1−α)·backdrop</code> on every video frame using the latest depth map. Fog mixes towards grey by <code>(1 − d)<sup>1.5</sup></code>. The “hand closer than face” check is a heuristic on the depth histogram (a small very-near band, an empty gap band, a large middle band), so it can misfire.</li>
+          <li><b>Latency:</b> inference never overlaps (grab → await → draw → next animation frame). Rough guide at 266 px: WebGPU ≈ 20–60 ms, WebAssembly ≈ 250–900 ms depending on CPU. The mirror itself redraws at video frame rate; the depth map updates at the speed shown.</li>
+          <li><b>Failure modes:</b> mirrors, glass and screens; textureless walls; pictures of scenes (it happily reconstructs depth in a photo of a room); thin structures at low resolution; strong backlight. Edges “bleed” because the map is upsampled from a coarse 14-px patch grid, which is why the cut-out has a halo.</li>
+          <li><b>Privacy:</b> all processing is on-device; no frames are uploaded. The camera turns off when you press Stop or leave the page. Sample photos come from the Transformers.js docs dataset on Hugging Face.</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/2406.09414" target="_blank" rel="noopener">Yang et al., “Depth Anything V2” (2024)</a> · <a href="https://arxiv.org/abs/2103.13413" target="_blank" rel="noopener">Ranftl et al., “Vision Transformers for Dense Prediction” (DPT, 2021)</a> · <a href="https://huggingface.co/docs/transformers/tasks/monocular_depth_estimation" target="_blank" rel="noopener">Hugging Face: monocular depth estimation</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-vision-shared.js"></script>
+  <script src="js/live-depth-core.js"></script>
+  <script src="js/live-depth.js"></script>
+</body>
+</html>

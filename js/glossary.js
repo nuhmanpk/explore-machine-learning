@@ -214,10 +214,10 @@
     "A careful way to find the shortest path by always exploring the nearest unexplored spot next.",
     "Uniform-cost search for single-source shortest paths with non-negative edge weights, using a priority queue on path cost. A* with h = 0.",
     ["ai-pathfinder", "robo-plan"], ["a-star", "graph"]);
-  e("distribution-shift", "Distribution shift", ["covariate shift", "concept drift", "drift", "dataset shift"],
+  e("distribution-shift", "Distribution shift", ["covariate shift", "concept drift", "drift", "dataset shift", "data drift", "psi"],
     "When the world changes after the model learned, like a fruit sorter trained in summer seeing winter fruit.",
     "A mismatch between training and deployment distributions: covariate shift (inputs change), label shift or concept drift (the input-output relation changes).",
-    ["ai-fails", "time-anomaly", "game-sail"], ["generalisation", "challenge"]);
+    ["ai-fails", "time-anomaly", "game-sail", "ops-drift"], ["generalisation", "challenge"]);
   e("dropout", "Dropout", ["drop out", "inverted dropout", "co-adaptation"],
     "While practising, a network switches off random neurons, so no single neuron can do all the work. The team gets tougher.",
     "A regulariser that zeroes each activation with probability p during training (scaling the rest by 1/(1-p)), preventing co-adaptation; it is switched off at test time.",
@@ -610,7 +610,7 @@
     "Learning by trying things and getting points for good moves, like training a puppy with treats.",
     "Learning a policy that maximises expected cumulative reward through interaction with an environment, via value-based, policy-gradient or evolutionary methods.",
     ["rl-maze", "rl-balance", "rl-flappy", "game-hoops", "game-traffic", "game-hide"], ["agent", "reward", "policy"]);
-  e("retrieval", "Retrieval", ["rag", "retrieval-augmented generation", "search engine"],
+  e("retrieval", "Retrieval", ["search engine"],
     "Looking things up before answering, instead of relying only on memory.",
     "Fetching relevant documents (via TF-IDF, BM25 or embedding search) and placing them in a model's context, as in retrieval-augmented generation.",
     ["graph-search", "agent-memory"], ["tf-idf", "embedding", "memory"]);
@@ -820,6 +820,76 @@
     "Turning a name, like a snack, into a number: how often the answer was yes for it. Careful: done wrong, the number holds the answer.",
     "Replacing a category with a (smoothed) mean of the target for that category. Using a row's own label leaks the target; out-of-fold, leave-one-out or ordered statistics prevent this.",
     ["ens-cat"], ["catboost", "feature-engineering", "overfitting"]);
+
+  // ---- RAG, fine-tuning and MLOps chapters ----
+  e("rag", "RAG (retrieval-augmented generation)", ["retrieval-augmented generation", "retrieval augmented generation", "open book"],
+    "Before answering, the AI looks up the right pages in a library, then answers from those pages and says where each fact came from.",
+    "Retrieve the top-k passages for a query (by embedding similarity or BM25), insert them into the LLM prompt as context, and generate an answer conditioned on them, usually with citations. Reduces hallucination and lets knowledge be updated without retraining.",
+    ["rag-ground", "rag-chunk", "rag-rerank", "live-rag"], ["retrieval", "chunking", "grounding", "hallucination"]);
+  e("chunking", "Chunking", ["chunk", "chunks", "chunk size", "overlap"],
+    "Cutting a long document into smaller pieces so each piece can be searched on its own.",
+    "Splitting documents into retrievable units by tokens, sentences or structure, with a size and an overlap. Too large dilutes the match; too small splits answers across chunks; overlap reduces boundary splits.",
+    ["rag-chunk"], ["rag", "retrieval"]);
+  e("grounding", "Grounding", ["grounded", "citation", "citations", "faithfulness"],
+    "Making the answer stick to facts from real sources, and pointing to the source for each one.",
+    "Constraining generation to supported evidence and attributing claims to retrieved passages. Measured as faithfulness: the share of answer claims entailed by the cited context.",
+    ["rag-ground"], ["rag", "hallucination"]);
+  e("reranker", "Reranker", ["reranking", "rerank", "cross-encoder", "bi-encoder", "two-stage retrieval"],
+    "A slower, more careful judge that reads each search result together with the question and re-sorts them.",
+    "A cross-encoder scores each (query, passage) pair jointly with full attention, which is more accurate than a bi-encoder's independent embeddings but O(k) model calls, so it re-sorts only a bi-encoder's top-k.",
+    ["rag-rerank"], ["retrieval", "embedding", "rag"]);
+  e("fine-tuning", "Fine-tuning", ["fine-tune", "fine tune", "finetuning", "full fine-tuning"],
+    "Giving an already-trained model a little extra practice on your own job.",
+    "Continuing gradient descent from pretrained weights on a smaller task-specific dataset, usually with a low learning rate; all weights or only some (e.g. the head or adapters) are updated.",
+    ["tune-transfer", "tune-lora", "tune-forget"], ["transfer-learning", "lora", "catastrophic-forgetting"]);
+  e("transfer-learning", "Transfer learning", ["pretraining", "pre-training", "linear probe", "frozen features", "feature extractor"],
+    "Reusing what a model learned on one job to learn a new job much faster, with far fewer examples.",
+    "Initialising from weights trained on a large source task, then either freezing them and training a new head (linear probing) or fine-tuning. Works when source features are useful for the target task.",
+    ["tune-transfer", "vision-teach"], ["fine-tuning", "pretrained-model"]);
+  e("lora", "LoRA (low-rank adaptation)", ["low-rank adaptation", "adapter", "adapters", "peft"],
+    "Instead of changing the whole brain, clip on a tiny extra piece that learns the new trick.",
+    "Freeze W and learn a low-rank update ΔW = BA with B ∈ R^(d×r), A ∈ R^(r×k), r ≪ min(d,k), scaled by α/r. Trains ~r(d+k) parameters instead of dk and can be merged into W for free inference.",
+    ["tune-lora"], ["fine-tuning", "transfer-learning"]);
+  e("catastrophic-forgetting", "Catastrophic forgetting", ["forgetting", "replay", "continual learning", "ewc"],
+    "When learning a new job makes a model suddenly much worse at its old one.",
+    "Sequential training overwrites weights important for earlier tasks. Mitigations: rehearsal/replay of old data, regularisers such as EWC (λ Σ F_i(θ_i − θ*_i)²), freezing layers, or parameter-isolated adapters.",
+    ["tune-forget"], ["fine-tuning", "regularisation"]);
+  e("distillation", "Knowledge distillation", ["distil", "distill", "teacher", "student", "soft targets", "dark knowledge"],
+    "A big teacher model trains a small student by showing it not just the answers but how sure it was about each one.",
+    "Train a student on a mix of hard labels and the teacher's temperature-softened probabilities: L = α·CE(y, s) + (1−α)·T²·KL(softmax(z_t/T) ‖ softmax(z_s/T)).",
+    ["tune-distill"], ["fine-tuning", "softmax"]);
+  e("mlops", "MLOps", ["ml ops", "machine learning operations", "model registry", "pipeline"],
+    "Everything it takes to put models out into the world safely, keep them working and fix them fast.",
+    "Practices and tooling for the ML lifecycle: versioned data and models, reproducible training pipelines, evaluation gates, deployment, monitoring, alerting and retraining.",
+    ["ops-deploy", "ops-drift", "ops-abtest", "ops-quant"], ["distribution-shift", "ab-test", "canary-release"]);
+  e("monitoring", "Model monitoring", ["monitor", "alert", "alerts", "slo", "dashboard"],
+    "Watching a model after it is shipped, with alarms that ring when something goes wrong.",
+    "Tracking inputs, outputs, latency, error rates and delayed-label accuracy against thresholds (SLOs), with alerts and automated responses such as rollback or retraining.",
+    ["ops-drift", "ops-deploy"], ["mlops", "distribution-shift"]);
+  e("ab-test", "A/B test", ["a/b test", "a/b testing", "ab testing", "split test", "peeking"],
+    "Show two versions to different people at random, then measure which one really works better.",
+    "A randomised controlled experiment comparing variants on a metric, analysed e.g. with a two-proportion z-test at a pre-registered sample size. Stopping when p < 0.05 (peeking) inflates false positives.",
+    ["ops-abtest"], ["p-value", "mlops"]);
+  e("p-value", "p-value", ["p value", "statistical significance", "significant"],
+    "How surprising your result would be if there were really no difference at all. Small means \"probably not just luck\".",
+    "P(result at least this extreme | null hypothesis). Rejecting at p < α controls the false-positive rate at α only for a fixed, pre-planned analysis.",
+    ["ops-abtest", "prob-clt"], ["ab-test"]);
+  e("canary-release", "Canary release", ["canary", "canary deployment", "rollback", "blue/green", "shadow mode"],
+    "Give the new model to a few users first and watch closely. If it misbehaves, switch everyone back.",
+    "Progressive delivery: route a small traffic share to the new version, compare its metrics with the stable one, and promote or automatically roll back. Related: shadow mode (no user impact) and blue/green switches.",
+    ["ops-deploy"], ["mlops", "monitoring"]);
+  e("quantisation", "Quantisation", ["quantization", "int8", "q8", "8-bit", "qat", "quantised", "quantized"],
+    "Storing a model's numbers with fewer bits, so it gets smaller and faster but a little less precise.",
+    "Mapping float weights/activations to b-bit integers: q = round(x/s) + z, x̂ = s(q − z). Per-channel scales and quantisation-aware training (straight-through estimator) reduce the accuracy loss.",
+    ["ops-quant", "live-mood"], ["onnx", "mlops"]);
+  e("onnx", "ONNX", ["onnx runtime", "onnxruntime", "transformers.js"],
+    "A file format that lets one trained model run almost anywhere, even inside a web page.",
+    "Open Neural Network Exchange: a portable graph format for models; ONNX Runtime executes it on CPU, GPU, WebAssembly or WebGPU. Transformers.js runs Hugging Face models through it in the browser.",
+    ["live-scavenger", "live-depth", "live-whisper", "live-mood", "live-rag", "live-sketch"], ["pretrained-model", "quantisation"]);
+  e("pretrained-model", "Pretrained model", ["pretrained", "pre-trained", "foundation model"],
+    "A model someone already trained on huge amounts of data, ready for you to use or adapt.",
+    "A model whose weights were learned on a large general dataset and are reused for inference or as initialisation for fine-tuning.",
+    ["live-rag", "live-sketch", "tune-transfer"], ["transfer-learning", "fine-tuning", "onnx"]);
 
   L.sort((a, b) => a.term.localeCompare(b.term, "en", { sensitivity: "base" }));
   if (typeof window !== "undefined") window.GLOSSARY = L;

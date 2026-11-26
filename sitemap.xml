@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/</loc><lastmod>2026-10-24</lastmod><priority>1.0</priority></url>
-  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/plans.html</loc><lastmod>2026-11-05</lastmod><priority>0.8</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/plans.html</loc><lastmod>2026-11-26</lastmod><priority>0.8</priority></url>
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=intro</loc><lastmod>2026-10-24</lastmod><priority>0.8</priority></url>
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=sup</loc><lastmod>2026-10-24</lastmod><priority>0.8</priority></url>
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=unsup</loc><lastmod>2026-10-24</lastmod><priority>0.8</priority></url>
@@ -137,4 +137,25 @@
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/prob-monte.html</loc><lastmod>2026-10-27</lastmod><priority>0.6</priority></url>
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/prob-clt.html</loc><lastmod>2026-10-27</lastmod><priority>0.6</priority></url>
   <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/prob-markov.html</loc><lastmod>2026-10-27</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-scavenger.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-depth.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-whisper.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-mood.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-rag.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/live-sketch.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/rag-chunk.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/rag-ground.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/rag-rerank.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/tune-transfer.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/tune-lora.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/tune-forget.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/tune-distill.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/ops-drift.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/ops-abtest.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/ops-deploy.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/demos/ops-quant.html</loc><lastmod>2026-11-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=rag</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=tune</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=mlops</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://nuhmanpk.github.io/explore-machine-learning/topic.html?t=live</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
 </urlset>

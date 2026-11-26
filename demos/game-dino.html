@@ -140,7 +140,7 @@
       <div class="gu-body">
         <p>This is <span class="term">neuroevolution</span>: a population of small neural networks improved by a <span class="term">genetic algorithm</span>, with no gradients and no labels.</p>
         <ul>
-          <li><b>Network:</b> fully connected <code>[8 → 8 → 3]</code> with tanh units (91 weights). Action = argmax of (jump, duck, run).</li>
+          <li><b>Network:</b> fully connected <code>[8 → 8 → 3]</code> with tanh units (99 numbers: 88 weights + 11 biases). Action = argmax of (jump, duck, run).</li>
           <li><b>Inputs:</b> closeness of the next obstacle (1 − distance/600 px), its top height, how high it floats, its width, how soon the following one comes, the game speed, the dino's height and vertical velocity.</li>
           <li><b>Fitness:</b> distance run. Every dino in a generation runs the same randomly generated course; a new course each generation stops them memorising one desert.</li>
           <li><b>Genetic algorithm:</b> the top 8% are kept unchanged (elitism); the rest are children of the top quarter (30% uniform crossover) with Gaussian mutation whose size is spread from small to large.</li>

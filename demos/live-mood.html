@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mood Racer · Explore ML</title>
+  <meta name="description" content="Your words are the fuel. A real sentiment model reads every sentence you type: happy words make your car zoom, grumpy ones make it crawl. Then X-ray which words mattered and try to fool it with sarcasm.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="vlm-shared.css">
+  <style>
+    #track { display: block; aspect-ratio: 720 / 280; }
+    .type-box { margin-top: 12px; display: grid; gap: 6px; }
+    .type-box label { font-weight: 800; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    #txt { width: 100%; min-height: 84px; resize: vertical; font: 700 1.15rem/1.4 var(--font-body); padding: 12px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--card); color: var(--ink); }
+    #txt:focus { outline: none; border-color: var(--accent); }
+    #txt:disabled { opacity: .6; }
+    .think { font-size: .8rem; font-weight: 800; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+    .think i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+    .think.on i { background: var(--accent); animation: blinkc .6s infinite alternate; }
+    @keyframes blinkc { to { opacity: .2; } }
+    .samples { display: flex; flex-wrap: wrap; gap: 6px; }
+    .samples button { font-size: .8rem; }
+    #gauge { display: block; width: 100%; max-width: 300px; margin: 0 auto; aspect-ratio: 300 / 170; }
+    .verdict { text-align: center; font-family: var(--font-head); font-size: 1.3rem; font-weight: 600; margin-top: -4px; }
+    .verdict.pos { color: var(--good); } .verdict.neg { color: var(--bad); }
+    .xray { font-family: var(--font-head); font-size: clamp(1.1rem, 2.6vw, 1.45rem); font-weight: 600; line-height: 1.8; min-height: 2em; }
+    .xray .xw { padding: 2px 6px; border-radius: 8px; margin: 0 1px; position: relative; transition: background .25s; }
+    .xray .xw.flip { outline: 3px dashed var(--ink); outline-offset: 1px; }
+    .xray .placeholder { color: var(--muted); font-size: 1rem; font-family: var(--font-body); font-weight: 700; }
+    .xbars { display: grid; gap: 6px; margin-top: 10px; }
+    .xbar { display: grid; grid-template-columns: minmax(70px, 28%) 1fr 56px; gap: 8px; align-items: center; font-weight: 800; font-size: .88rem; }
+    .xbar .track { position: relative; height: 14px; background: var(--bg-2); border-radius: 999px; overflow: hidden; }
+    .xbar .track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--line); }
+    .xbar .fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+    .xbar .num { font-family: var(--font-mono); font-size: .78rem; text-align: right; color: var(--ink-2); }
+    .xlegend { display: flex; gap: 8px; align-items: center; font-size: .8rem; font-weight: 800; color: var(--muted); flex-wrap: wrap; }
+    .xlegend .grad { width: 140px; height: 12px; border-radius: 999px; background: linear-gradient(90deg, var(--bad), var(--card), var(--good)); border: 2px solid var(--line); }
+    .chals { display: grid; gap: 10px; }
+    .chal { border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; font-size: .86rem; font-weight: 700; }
+    .chal h4 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: .95rem; }
+    .chal .tick { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); flex: none; }
+    .chal.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
+    .chal.done .tick { background: var(--good); border-color: var(--good); }
+    .chal .prog { color: var(--muted); font-size: .8rem; }
+    .meant { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .meant .btn { justify-content: center; white-space: normal; }
+    .fooled { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .fooled li { background: var(--bg-2); border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: .88rem; }
+    .fooled li small { color: var(--muted); display: block; }
+    @media (prefers-reduced-motion: reduce) { .think.on i { animation: none; } }
+  </style>
+</head>
+<body data-page="demo" data-topic="live" data-demo="live-mood">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="kicker"><i data-icon="car"></i> Live AI Lab · Sentiment analysis</span>
+      <h1>Mood <span class="em">Racer</span></h1>
+      <div class="robo-say">
+        <div class="robo"></div>
+        <p class="bubble" id="say" aria-live="polite">Your words are <b>fuel</b>! A real AI reads what you type and decides: happy or grumpy? Happy sentences make your car <b>zoom</b>, grumpy ones make it crawl. Can you beat <b>Grumpy Gus</b> to the finish?</p>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-box">
+        <div class="overlay-msg" id="overlay"></div>
+        <canvas id="track" role="img" aria-label="Race track. Your car in the bottom lane, Grumpy Gus in the top lane, finish line on the right."></canvas>
+        <div class="type-box">
+          <label for="txt"><span><i data-icon="keyboard"></i> Type here to fuel your car</span><span class="think" id="think"><i></i> <span id="think-txt">Model asleep</span></span></label>
+          <textarea id="txt" maxlength="400" placeholder="Wake up the model, then type a sentence… like “I love sunny days with my friends!”" disabled></textarea>
+          <div class="samples" id="samples" aria-label="Try these sentences">
+            <button class="btn small ghost" data-t="This is the best day ever!">Happy</button>
+            <button class="btn small ghost" data-t="I hate rainy Mondays.">Grumpy</button>
+            <button class="btn small ghost" data-t="This is not the worst day.">Negation</button>
+            <button class="btn small ghost" data-t="Oh fantastic, it is raining on my birthday.">Sarcasm</button>
+            <button class="btn small ghost" data-t="The table is brown.">Boring</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="card dl-card" id="dl">
+          <h3><i data-icon="cpu"></i> The model</h3>
+          <p class="muted" style="margin:0;font-size:.9rem">A real mood reader (DistilBERT, about <b>68 MB</b>). Downloaded once, then it runs on your computer. What you type never leaves your device.</p>
+          <button class="btn primary wake" id="wake"><i data-icon="zap"></i> Wake up the mood reader</button>
+          <span class="ready-badge"><i data-icon="check"></i> Awake and reading</span>
+          <div class="dl-bar"><span></span></div>
+          <div class="dl-txt">Sleeping</div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="gauge"></i> Happy-meter</h3>
+          <canvas id="gauge" role="img" aria-label="Gauge showing how happy the model thinks your sentence is"></canvas>
+          <div class="verdict" id="verdict" aria-live="polite">–</div>
+          <div class="btn-row">
+            <button class="btn primary" id="go" disabled><i data-icon="flag"></i> Start the race</button>
+            <button class="btn ghost small" id="reset" disabled><i data-icon="reset"></i> Reset</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="k">Time left</div><div class="v" id="st-time">60</div></div>
+            <div class="stat"><div class="k">You · Gus</div><div class="v" id="st-dist" style="font-size:1.1rem">0 · 0 m</div></div>
+            <div class="stat"><div class="k">Wins</div><div class="v" id="st-wins">0</div></div>
+            <div class="stat"><div class="k">Best time</div><div class="v" id="st-best">–</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><i data-icon="zap"></i> Challenges</h3>
+          <div class="chals">
+            <div class="chal" id="c-win"><h4><span class="tick"></span> 1. Win the race</h4><span>Beat Grumpy Gus to the finish line within 60 seconds.</span><span class="prog" id="p-win"></span></div>
+            <div class="chal" id="c-fool"><h4><span class="tick"></span> 2. Fool the mood reader</h4><span>Write a sentence the model gets <b>wrong</b>. Sarcasm works well! Then tell it what you really meant:</span>
+              <div class="meant"><button class="btn small" id="m-pos" disabled>I meant happy</button><button class="btn small" id="m-neg" disabled>I meant grumpy</button></div>
+              <span class="prog" id="p-fool"></span></div>
+            <div class="chal" id="c-flip"><h4><span class="tick"></span> 3. One-word flip</h4><span>Change, add or delete <b>just one word</b> and flip the mood from happy to grumpy (or back).</span><span class="prog" id="p-flip"></span></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <h2 class="section-title"><i data-icon="search"></i> Word X-ray</h2>
+    <div class="grid-2">
+      <div class="card">
+        <p class="mini-title"><i data-icon="eye"></i> Which words pushed the mood?</p>
+        <div class="xray" id="xray"><span class="placeholder">Type a sentence and stop for a moment. Each word gets coloured by how much it changed the mood.</span></div>
+        <div class="xlegend"><span>pushed grumpy</span><span class="grad"></span><span>pushed happy</span><span>· dashed box = removing this word flips the mood</span></div>
+        <div class="xbars" id="xbars"></div>
+      </div>
+      <div class="card inside">
+        <h3><i data-icon="layers"></i> What's happening inside</h3>
+        <div class="flow" id="inside-text">Wake up the mood reader and start typing.</div>
+        <p class="mini-title" style="margin-top:12px"><i data-icon="flag"></i> Sentences that fooled it</p>
+        <ul class="fooled" id="fooled"><li class="muted">None yet. Try sarcasm!</li></ul>
+      </div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="bulb"></i> How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="s-emoji"><i data-icon="scissors"></i></div><h3>Chop</h3><p>Your sentence is cut into word pieces (“unhappy” becomes “un” + “##happy”) and each piece becomes a number.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="network"></i></div><h3>Read together</h3><p>Six layers of attention let every word look at every other word, so “not” can change what “bad” means.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="gauge"></i></div><h3>Two scores</h3><p>At the end it gives two scores, happy and grumpy, and turns them into chances that add up to 100%.</p></div>
+      <div class="step"><div class="s-emoji"><i data-icon="search"></i></div><h3>X-ray</h3><p>To see which words mattered, we score the sentence again with each word taken out, all at once, and compare.</p></div>
+    </div>
+
+    <h2 class="section-title"><i data-icon="check"></i> What just happened?</h2>
+    <div class="card recap">
+      <ul>
+        <li>The mood reader learned from thousands of <b>movie reviews</b> that people had already marked as happy or grumpy.</li>
+        <li>It never understood your feelings. It learned which words and patterns usually go with happy or grumpy reviews.</li>
+        <li>That's why <b>sarcasm</b> fools it: “Oh great, a flat tyre” is full of happy-sounding words but means the opposite.</li>
+        <li>It can only answer happy or grumpy. Even a boring sentence like “The table is brown” gets pushed to one side (it says almost 0% happy!).</li>
+        <li>The X-ray shows which words it leaned on. Sometimes it's surprising, and that's a clue about what it really learned.</li>
+      </ul>
+    </div>
+
+    <details class="grownups">
+      <summary><i data-icon="flask"></i> For grown-ups: what's really going on</summary>
+      <div class="gu-body">
+        <p>Model: <code>Xenova/distilbert-base-uncased-finetuned-sst-2-english</code>, an ONNX export of the Hugging Face <code>distilbert-base-uncased-finetuned-sst-2-english</code> checkpoint, loaded 8-bit quantised (q8, ~68 MB) with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">Transformers.js</a> 3.8 on WebAssembly. DistilBERT is a 6-layer, 768-d, 12-head transformer encoder (~66 M parameters) distilled from BERT-base; a linear head on the <code>[CLS]</code> token outputs 2 logits (NEGATIVE, POSITIVE). It reports ~91% accuracy on the SST-2 dev set (binary sentiment of movie-review sentences).</p>
+        <ul>
+          <li><b>Pre/post-processing:</b> lower-cased WordPiece tokenisation (30,522-token vocabulary), <code>[CLS] … [SEP]</code>, truncation at 512 tokens. We call the tokenizer and model directly (not the pipeline) to get raw logits, and show <code>P(positive) = softmax(z)[1] = σ(z<sub>pos</sub> − z<sub>neg</sub>)</code>.</li>
+          <li><b>Quantisation side effects:</b> the q8 file uses dynamic int8 quantisation, where activation scales are computed per call, so the same sentence can score slightly differently alone vs inside the padded X-ray batch. Fine for a game; for production, compare against fp32 on your own data.</li>
+          <li><b>Scheduling:</b> inference is debounced by 250 ms and serialised (never two runs at once; only the latest text is scored). A short sentence typically scores in roughly 10–50 ms on a laptop CPU.</li>
+          <li><b>Word X-ray = occlusion / leave-one-out:</b> for a sentence of n words we build n variants with one word deleted and score them in a single padded batch. Importance of word i is the change in log-odds <code>Δ<sub>i</sub> = m(x) − m(x<sub>∖i</sub>)</code> with <code>m = z<sub>pos</sub> − z<sub>neg</sub></code>; we use log-odds rather than probabilities because p saturates (in “I am not happy with this terrible movie” only “not” moves p at all, since p ≈ 0.000 either way). A dashed box marks a word whose removal moves p across 0.5. Cost is n + 1 forward passes (we cap at 40 words). It ignores interactions: in “not bad”, deleting either word changes the meaning, so effects are not additive. Gradient-based methods (Integrated Gradients) or SHAP are more principled alternatives.</li>
+          <li><b>Race:</b> target speed <code>v* = 4 + 26·p</code> m/s, approached with a 0.7 s time constant; if no new words arrive for 4 s, a “fuel” multiplier decays to 0.35 so the race can't be won by pasting one sentence. Grumpy Gus drives at 17.5 m/s on the 1000 m track, so you need an average P(positive) of a bit over 0.5 from the start.</li>
+          <li><b>Known failure modes</b> (all measured with this exact q8 model): <span class="term">negation</span> (“This is not the worst day.” → about 20–30% positive here, while the full-precision original says 89%: 8-bit <span class="term">quantisation</span> flipped a borderline case); <span class="term">sarcasm</span> (“Oh fantastic, it is raining on my birthday.” → 99.98% positive); no neutral class (“The table is brown.” → 0.1% positive); <span class="term">domain shift</span> (it was trained on movie reviews, not chat messages); and over-confidence in general (probabilities near 0 or 1 are not calibrated).</li>
+          <li><b>Bias:</b> the model card documents that otherwise identical sentences mentioning different countries or groups get noticeably different scores. Treat sentiment scores as a weak signal, never as a judgement about people, and audit on your own data before using one.</li>
+          <li><b>Privacy:</b> everything runs in the page; your text is never sent anywhere. Only the model files are downloaded from the Hugging Face hub and cached by the browser.</li>
+        </ul>
+        <p>Further reading: <a href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener">Sanh et al., “DistilBERT” (2019)</a> · <a href="https://aclanthology.org/D13-1170/" target="_blank" rel="noopener">Socher et al., Stanford Sentiment Treebank (2013)</a> · <a href="https://huggingface.co/distilbert/distilbert-base-uncased-finetuned-sst-2-english" target="_blank" rel="noopener">model card (with bias notes)</a>.</p>
+      </div>
+    </details>
+
+    <div id="next-nav"></div>
+  </main>
+
+  <script src="../js/catalog.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="js/vlm-shared.js"></script>
+  <script src="js/live-mood-core.js"></script>
+  <script src="js/live-mood.js"></script>
+</body>
+</html>

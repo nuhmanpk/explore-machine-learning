@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Certificate · Explore ML</title>
+  <meta name="description" content="A shareable Explore ML certificate. Finish a chapter, a learning path or the whole course and get a link you can share.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .cert-wrap { max-width: 980px; margin: 0 auto; }
+    .cert-canvas { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: var(--shadow); background: #fffaf0; }
+    .cert-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
+    .cert-status { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--bg-2); }
+    .cert-status.ok { color: var(--good); }
+    .cert-status.bad { color: var(--bad); }
+    .cert-link { display: flex; gap: 8px; margin: 10px 0; }
+    .cert-link input { flex: 1; min-width: 0; font: 600 .85rem var(--font-mono, monospace); padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+    .cert-form { display: grid; gap: 12px; max-width: 520px; }
+    .cert-form label { font-weight: 800; }
+    .cert-form input[type=text] { width: 100%; font: 700 1.1rem var(--font-body); padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+    .cert-list { display: grid; gap: 10px; padding: 0; list-style: none; margin: 12px 0; }
+    .cert-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); }
+    .cert-list b { display: block; }
+    .cert-list small { color: var(--muted); font-weight: 700; }
+    .cert-note { color: var(--muted); font-size: .88rem; font-weight: 600; max-width: 720px; }
+    @media print {
+      body > *:not(main), .topbar, .cert-actions, .cert-status, .cert-link, .cert-note, .hero, #next-nav, footer, .robo-fab, .help-fab { display: none !important; }
+      .cert-canvas { box-shadow: none; border-radius: 0; width: 100%; page-break-inside: avoid; }
+      @page { size: landscape; margin: 8mm; }
+    }
+  </style>
+</head>
+<body data-page="certificate" data-topic="intro">
+  <header class="topbar"></header>
+  <main class="wrap">
+    <div class="cert-wrap" id="app" aria-live="polite"></div>
+  </main>
+  <script src="js/catalog.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/plans.js"></script>
+  <script src="js/cert.js"></script>
+  <script src="js/certificate-page.js"></script>
+</body>
+</html>
