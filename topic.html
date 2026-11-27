@@ -87,6 +87,9 @@
     <div class="tiles lesson-tiles" id="demo-tiles"></div>
     <p class="muted hidden" id="no-match" style="text-align:center;font-weight:800">No game matches that name. Try another word!</p>
 
+    <h2 class="section-title"><i data-icon="trophy"></i> Chapter certificate</h2>
+    <div id="chap-cert"></div>
+
     <div id="chapter-nav"></div>
   </main>
 
@@ -143,15 +146,7 @@
       const c = ML.progress.count(t);
       document.getElementById("chap-prog").innerHTML = ML.progress.bar(`Progress in ${t.name}`, c.done, c.total).replace('class="prog"', 'class="prog big"') + `<p style="margin:0">${ML.progress.resetLink()}</p>`;
     }
-    {
-      const c = ML.progress.count(t);
-      if (c.total && c.done === c.total) {
-        const b = document.createElement("div");
-        b.className = "cert-banner card";
-        b.innerHTML = `<div class="t-emoji">${ML.icon("trophy")}</div><div><h3>You finished ${t.name}!</h3><p>Make a certificate with your name and a link you can share.</p></div><a class="btn primary" href="certificate.html?claim=c:${t.id}">${ML.icon("trophy")} Get my certificate</a>`;
-        document.getElementById("chap-prog").after(b);
-      }
-    }
+    document.getElementById("chap-cert").innerHTML = ML.progress.certCard(t);
     document.getElementById("lesson-search").addEventListener("input", (e) => {
       const q = e.target.value.trim().toLowerCase();
       let shown = 0;

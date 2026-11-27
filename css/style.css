@@ -895,3 +895,10 @@ main.wrap > h2.section-title { margin-top: 44px; }
 .btn:has(small), .chal .btn { white-space: normal; text-align: left; height: auto; }
 .btn small { white-space: normal; overflow-wrap: anywhere; }
 .card { grid-template-columns: minmax(0, 1fr); }
+.cert-banner[data-ready="false"] { border-left-color: var(--line); }
+.cert-banner[data-ready="false"] .t-emoji { color: var(--muted); }
+.chap-cert:empty { display: none; }
+#overall-prog .cert-banner { margin: 4px 0 14px; }
+.pl-cert { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-weight: 700; font-size: .9rem; color: var(--muted); }
+.pl-cert svg { width: 18px; height: 18px; flex: none; }
+.pl-cert[data-ready="true"] { color: var(--good); }

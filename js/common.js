@@ -61,6 +61,7 @@
     car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
     question: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
     ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
@@ -185,6 +186,26 @@
     resetLink() {
       return `<button type="button" class="reset-link" data-reset-progress>Reset my progress</button>`;
     },
+    // Certificate card: always visible. Locked with "N lessons left" until every lesson is done,
+    // then a claim button, or "View certificate" if one was already made on this device.
+    //   certCard(chapter)                                   chapter (a CATALOG entry)
+    //   certCard({ kind, id, title, ids })                   learning path ("p") or whole course ("a")
+    certCard(x) {
+      const o = x && x.kind ? x : { kind: "c", id: x.id, title: x.name, ids: x.demos.map((d) => d.id) };
+      const what = { c: "this chapter", p: "this path", a: "the course" }[o.kind];
+      const s = progress._set(), total = o.ids.length, done = o.ids.filter((id) => s.has(id)).length;
+      const all = total > 0 && done === total, left = total - done;
+      const saved = (store.get("certs", {}) || {})[`${o.kind}:${o.id}`];
+      const url = `${BASE}certificate.html?claim=${o.kind}:${o.id}`;
+      const btn = !all ? `<a class="btn ghost" href="${url}">${icon("trophy")} See what is left</a>`
+        : saved ? `<a class="btn" href="${BASE}certificate.html#${String(saved).replace(/[^\w.-]/g, "")}">${icon("trophy")} View my certificate</a>`
+        : `<a class="btn primary" href="${url}">${icon("trophy")} Get my certificate</a>`;
+      const msg = !all ? `Finish ${left} more lesson${left === 1 ? "" : "s"} in ${what} to claim it (${done} of ${total} done).`
+        : saved ? "You made this certificate already. Open it to share, print or download it."
+        : "Make a certificate with your name and a link you can share.";
+      return `<div class="cert-banner card" data-ready="${all}"><div class="t-emoji">${icon(all ? "trophy" : "lock")}</div>` +
+        `<div><h3>${all ? `You finished ${o.title}!` : `${o.title} certificate`}</h3><p>${msg}</p></div>${btn}</div>`;
+    },
   };
   document.addEventListener("click", (e) => {
     if (!e.target.closest || !e.target.closest("[data-reset-progress]")) return;
@@ -207,13 +228,26 @@
       btn.setAttribute("aria-pressed", on);
       btn.classList.toggle("on", on);
       btn.innerHTML = on ? `${icon("check")} Done! Tap to undo` : `${icon("flag")} Mark as done`;
+      // Chapter certificate under the done button: always on a chapter's last lesson,
+      // and on any lesson once the whole chapter is done.
+      const c = progress.count(f.topic), last = f.index === f.topic.demos.length - 1;
+      cert.innerHTML = last || c.done === c.total ? progress.certCard(f.topic) : "";
     };
+    const f = findDemo(id);
+    const cert = document.createElement("div");
+    cert.className = "chap-cert";
+    host.parentNode.insertBefore(cert, host);
     paint();
     btn.addEventListener("click", () => {
       const on = !progress.isDone(id);
       progress.set(id, on);
       paint();
-      if (on) { progress.touchDay(); const n = progress.streak(); toast(n > 1 ? `Lesson complete! ${n}-day streak, keep it going.` : "Lesson complete! Great job."); confetti(40); }
+      if (on) {
+        progress.touchDay();
+        const n = progress.streak(), c = progress.count(f.topic);
+        if (c.done === c.total) { toast(`You finished ${f.topic.name}! Your certificate is ready.`); confetti(80); return; }
+        toast(n > 1 ? `Lesson complete! ${n}-day streak, keep it going.` : "Lesson complete! Great job."); confetti(40);
+      }
     });
     const check = () => {
       const c = document.querySelectorAll(".chal");
@@ -574,6 +608,8 @@
       crumbs = `<span class="sep">/</span><span class="here">${icon("flag")} Learning plans</span>`;
     } else if (page === "certificate") {
       crumbs = `<span class="sep">/</span><span class="here">${icon("trophy")} Certificate</span>`;
+    } else if (page === "verify") {
+      crumbs = `<span class="sep">/</span><span class="here">${icon("check")} Verify certificate</span>`;
     } else if (page === "glossary") {
       crumbs = `<span class="sep">/</span><span class="here">${icon("book")} Glossary</span>`;
     }

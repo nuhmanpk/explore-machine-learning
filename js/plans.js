@@ -708,9 +708,15 @@
     const ids = known(lessonIds(p));
     const done = ids.filter((id) => ML.progress.isDone(id)).length;
     const next = ids.find((id) => !ML.progress.isDone(id));
+    const saved = (ML.store.get("certs", {}) || {})[`p:${p.id}`];
     const cta = next
       ? `<a class="btn primary pl-cta" href="demos/${next}.html">${icon("play")} <span>${done ? "Continue" : "Start"}<span class="sr-only"> ${esc(p.title)}</span>: ${esc(IDX.get(next).d.name)}</span></a>`
-      : `<a class="btn primary" href="certificate.html?claim=p:${p.id}">${icon("trophy")} Get my certificate</a> <a class="btn ghost" href="demos/${ids[0]}.html">Start again</a>`;
+      : (saved ? `<a class="btn primary" href="certificate.html#${esc(saved)}">${icon("trophy")} View my certificate</a>` : `<a class="btn primary" href="certificate.html?claim=p:${p.id}">${icon("trophy")} Get my certificate</a>`) + ` <a class="btn ghost" href="demos/${ids[0]}.html">Start again</a>`;
+    // Certificate line: visible from the start so learners know a path ends in one.
+    const left = ids.length - done;
+    const certLine = `<p class="pl-cert" data-ready="${!next}">${icon(next ? "lock" : "trophy")} <span>${next
+      ? `<b>Certificate:</b> finish ${left} more lesson${left === 1 ? "" : "s"} to claim it.`
+      : saved ? "<b>Certificate made.</b> Open it to share, print or download." : "<b>Certificate ready!</b> Add your name to claim it."}</span></p>`;
     const steps = p.steps.filter(([id]) => IDX.has(id)).map(([id, goal, tryThis], i) => {
       const L = IDX.get(id), on = ML.progress.isDone(id);
       return `<li class="pl-step${on ? " done" : ""}${id === next ? " next" : ""}" style="--c:${L.t.color}">
@@ -728,6 +734,7 @@
     return `<article class="plan card" id="${p.id}" data-kind="${p.group ? "role" : "path"}" data-group="${p.group || ""}" data-level="${p.level || ""}" data-aud="${p.audience.join(" ")}" data-min="${totalMinutes(p, IDX)}" style="--c:${p.color}" aria-labelledby="${p.id}-h" tabindex="-1">
       ${head(p, "path")}${roleBits}
       ${ML.progress.bar(`Progress in ${p.title}`, done, ids.length)}
+      ${certLine}
       <div class="pl-actions">${cta}
         <button type="button" class="btn ghost pl-toggle" aria-expanded="false" aria-controls="${p.id}-body">${icon("arrow-down")} <span>Show the steps</span></button>
       </div>
